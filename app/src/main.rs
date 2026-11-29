@@ -5,6 +5,8 @@ mod gallery;
 mod highlight;
 mod hook;
 mod perf;
+mod cast;
+mod cast_ui;
 mod mic;
 mod modules;
 mod discord;
@@ -48,7 +50,7 @@ const GREEN: Color32 = Color32::from_rgb(52, 211, 153);
 const YELLOW: Color32 = Color32::from_rgb(251, 191, 36);
 const RED: Color32 = Color32::from_rgb(248, 113, 113);
 const TEXT_DIM: Color32 = Color32::from_rgb(128, 141, 170);
-const VERSION: &str = "0.55";
+const VERSION: &str = "0.56";
 
 #[derive(PartialEq, Clone, Copy)]
 enum Page {
@@ -190,6 +192,8 @@ struct App {
     skip_login: bool,
     /// Anmelde-Assistent noch einmal zeigen (für „Von unterwegs“)
     relogin: bool,
+    cast_host: Option<cast::Host>,
+    viewing: Option<cast_ui::Viewing>,
     remote_devices: Option<Vec<remote::Device>>,
     remote_busy: bool,
     remote_error: String,
@@ -392,6 +396,8 @@ impl App {
             update_err: String::new(),
             skip_login: false,
             relogin: false,
+            cast_host: None,
+            viewing: None,
             remote_devices: None,
             remote_busy: false,
             remote_error: String::new(),
@@ -543,7 +549,7 @@ impl App {
         // Start-Animation: bei jedem normalen Start (ohne Startparameter), oder mit --intro
         app.intro_on = std::env::args().any(|a| a == "--intro") || (app.settings.intro && std::env::args().count() == 1);
         if std::env::args().any(|a| a == "--demo-call") {
-            app.v_invites.push(friends::Invite { from: "OL-ABCD-EFGH".into(), name: "Anna".into(), room: "demo".into(), at: 0.0 });
+            app.v_invites.push(friends::Invite { from: "OL-ABCD-EFGH".into(), name: "Anna".into(), room: "demo".into(), at: 0.0, cast: false });
         }
         if std::env::args().any(|a| a == "--demo-friends") {
             app.page = Page::Friends;
@@ -951,6 +957,8 @@ impl App {
 
     fn stop_stream(&mut self, ctx: &egui::Context) {
         perf::boost(false);
+        // Übertragung zuerst beenden, damit niemand mehr auf den Stream zugreift
+        self.cast_host = None;
         let info = self.session.as_ref().map(|s| (s.state, s.ended_error, s.started.elapsed().as_secs()));
         if let Some(s) = self.session.as_ref() {
             let secs = s.started.elapsed().as_secs();
@@ -3184,6 +3192,7 @@ impl App {
                             self.stream_menu = false;
                         }
                     }
+                    self.cast_menu(ui);
                     // Sprachchat: anrufen oder den Raum steuern, ohne das Spiel zu verlassen
                     if self.settings.module_on("friends") && self.settings.voice_online && self.voice.as_ref().map(|v| v.connected()).unwrap_or(false) {
                         ui.add_space(6.0);
@@ -4064,7 +4073,7 @@ impl App {
                     }
                 }
                 let hud = parts.join("  •  ");
-                if s.stream.cant_display() || std::env::args().any(|a| a == "--demo-cant-display") {
+                if (s.stream.cant_display() && s.kbps < 1000) || std::env::args().any(|a| a == "--demo-cant-display") {
                     let box_r = Rect::from_center_size(full.center(), Vec2::new(560.0f32.min(full.width() - 40.0), 96.0));
                     let p = ui.painter();
                     p.rect_filled(box_r, Rounding::same(14.0), Color32::from_black_alpha(215));
@@ -4700,6 +4709,13 @@ impl eframe::App for App {
             }
         }
 
+        if self.viewing.is_some() {
+            self.watch_ui(ctx);
+            self.invites_overlay(ctx);
+            self.draw_toasts(ctx, t);
+            return;
+        }
+
         if self.session.is_some() {
             ctx.request_repaint();
             if !self.searching && self.last_scan.elapsed() > Duration::from_secs(15) {
@@ -5082,6 +5098,10 @@ fn main() -> eframe::Result<()> {
     lang::set(Settings::load().language);
     if std::env::args().any(|a| a == "--crash-test") {
         panic!("Absturz-Test");
+    }
+    if let Some(file) = std::env::args().find_map(|a| a.strip_prefix("--cast-selftest=").map(|v| v.to_string())) {
+        ffi::init();
+        std::process::exit(if cast::selftest(&file) { 0 } else { 1 });
     }
     if std::env::args().any(|a| a == "--remote-selftest") {
         // Nur mit eigenem APPDATA-Ordner ausführen: schreibt und löscht die gespeicherte Anmeldung

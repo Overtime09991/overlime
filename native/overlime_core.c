@@ -167,7 +167,21 @@ int ol_register(const char *host, const char *system_version, int ps5,
 struct RpAu { uint8_t *d; size_t n; uint64_t t; int key; };
 struct RpAud { int16_t *d; size_t frames; uint32_t ch; uint64_t t; };
 
+#define CAST_SLOTS 512
+#define CAST_MAX_BYTES (8 * 1024 * 1024)
+struct CastPkt { uint8_t *d; size_t n; };
+
 struct OlStream {
+	// "Zuschauen": Pakete fuer die Weiterleitung (Gastgeber)
+	ChiakiMutex cast_mtx;
+	int cast_on, cast_wait_key;
+	struct CastPkt cast_q[CAST_SLOTS];
+	int cast_head, cast_cnt;
+	size_t cast_bytes;
+	uint8_t cast_ahdr[16];
+	int cast_ahdr_ok;
+	int viewer; // 1 = nur Decoder beim Zuschauer, keine Sitzung
+	ChiakiAudioSink opus_sink;
 	volatile int cant_display; // die Konsole darf das aktuelle Bild nicht uebertragen
 	ChiakiLog log;
 	ChiakiSession session;
@@ -665,6 +679,8 @@ static void rp_clear_locked(OlStream *s)
 	s->rp_bytes = 0;
 }
 
+static void cast_video(OlStream *s, const uint8_t *buf, size_t size);
+
 static bool video_sample(uint8_t *buf, size_t buf_size, int32_t frames_lost, bool frame_recovered, void *user)
 {
 	OlStream *s = user;
@@ -672,6 +688,7 @@ static bool video_sample(uint8_t *buf, size_t buf_size, int32_t frames_lost, boo
 	s->bytes_acc += buf_size;
 	rec_video(s, buf, buf_size);
 	rp_push_video(s, buf, buf_size);
+	cast_video(s, buf, buf_size);
 	return chiaki_ffmpeg_decoder_video_sample_cb(buf, buf_size, frames_lost, frame_recovered, &s->decoder);
 }
 
@@ -920,6 +937,256 @@ int ol_psn_list(const char *token, OlPsnDevice *out, int max, char *err, size_t 
 	return n;
 }
 
+// ---------------------------------------------------------- Zuschauen
+// Paketaufbau: [Art][Merkmale][Daten]. Art 2 = Video (Merkmale: 1 = vollstaendiges Bild, 2 = HEVC), 3 = Ton, 4 = Ton-Kopf.
+
+static void cast_clear_locked(OlStream *s)
+{
+	while(s->cast_cnt > 0)
+	{
+		free(s->cast_q[s->cast_head].d);
+		s->cast_head = (s->cast_head + 1) % CAST_SLOTS;
+		s->cast_cnt--;
+	}
+	s->cast_bytes = 0;
+}
+
+static int cast_push_locked(OlStream *s, uint8_t kind, uint8_t flags, const uint8_t *pre, size_t pre_len, const uint8_t *buf, size_t size)
+{
+	size_t n = 2 + pre_len + size;
+	if(s->cast_cnt >= CAST_SLOTS || s->cast_bytes + n > CAST_MAX_BYTES)
+		return 0;
+	uint8_t *d = malloc(n);
+	if(!d)
+		return 0;
+	d[0] = kind;
+	d[1] = flags;
+	if(pre_len)
+		memcpy(d + 2, pre, pre_len);
+	memcpy(d + 2 + pre_len, buf, size);
+	struct CastPkt *p = &s->cast_q[(s->cast_head + s->cast_cnt) % CAST_SLOTS];
+	p->d = d;
+	p->n = n;
+	s->cast_cnt++;
+	s->cast_bytes += n;
+	return 1;
+}
+
+static void cast_video(OlStream *s, const uint8_t *buf, size_t size)
+{
+	if(!s->cast_on || size < 64)
+		return;
+	int key = is_keyframe(buf, size, s->codec_hevc);
+	// Parameter-Sets vor jedes vollstaendige Bild setzen, damit spaeter Dazukommende einsteigen koennen
+	uint8_t *pre = NULL;
+	size_t pre_len = 0;
+	if(key && !has_param_sets(buf, size, s->codec_hevc))
+	{
+		chiaki_mutex_lock(&s->rec_mtx);
+		if(s->vhdr && s->vhdr_len)
+		{
+			pre = malloc(s->vhdr_len);
+			if(pre)
+			{
+				memcpy(pre, s->vhdr, s->vhdr_len);
+				pre_len = s->vhdr_len;
+			}
+		}
+		chiaki_mutex_unlock(&s->rec_mtx);
+	}
+	chiaki_mutex_lock(&s->cast_mtx);
+	if(s->cast_on)
+	{
+		if(s->cast_wait_key && key)
+			s->cast_wait_key = 0;
+		if(!s->cast_wait_key && !cast_push_locked(s, 2, (uint8_t)((key ? 1 : 0) | (s->codec_hevc ? 2 : 0)), pre, pre_len, buf, size))
+		{
+			// Stau: alles verwerfen und beim naechsten vollstaendigen Bild weitermachen
+			cast_clear_locked(s);
+			s->cast_wait_key = 1;
+		}
+	}
+	chiaki_mutex_unlock(&s->cast_mtx);
+	free(pre);
+}
+
+static void cast_tap_header(ChiakiAudioHeader *h, void *user)
+{
+	OlStream *s = user;
+	chiaki_mutex_lock(&s->cast_mtx);
+	chiaki_audio_header_save(h, s->cast_ahdr);
+	// chiaki schreibt Bits und Kanaele vertauscht zum Lesen: in der Lese-Reihenfolge ablegen
+	s->cast_ahdr[0] = h->channels;
+	s->cast_ahdr[1] = h->bits;
+	s->cast_ahdr_ok = 1;
+	if(s->cast_on)
+		cast_push_locked(s, 4, 0, NULL, 0, s->cast_ahdr, CHIAKI_AUDIO_HEADER_SIZE);
+	chiaki_mutex_unlock(&s->cast_mtx);
+	if(s->opus_sink.header_cb)
+		s->opus_sink.header_cb(h, s->opus_sink.user);
+}
+
+static void cast_tap_frame(uint8_t *buf, size_t size, void *user)
+{
+	OlStream *s = user;
+	if(s->cast_on && buf && size > 0)
+	{
+		chiaki_mutex_lock(&s->cast_mtx);
+		if(s->cast_on)
+			cast_push_locked(s, 3, 0, NULL, 0, buf, size);
+		chiaki_mutex_unlock(&s->cast_mtx);
+	}
+	if(s->opus_sink.frame_cb)
+		s->opus_sink.frame_cb(buf, size, s->opus_sink.user);
+}
+
+void ol_cast_enable(OlStream *s, int on)
+{
+	chiaki_mutex_lock(&s->cast_mtx);
+	cast_clear_locked(s);
+	s->cast_on = on ? 1 : 0;
+	s->cast_wait_key = 1;
+	if(on && s->cast_ahdr_ok)
+		cast_push_locked(s, 4, 0, NULL, 0, s->cast_ahdr, CHIAKI_AUDIO_HEADER_SIZE);
+	chiaki_mutex_unlock(&s->cast_mtx);
+}
+
+// Rueckgabe: Laenge des Pakets, 0 = nichts da. Zu grosse Pakete werden verworfen.
+size_t ol_cast_pop(OlStream *s, uint8_t *out, size_t cap)
+{
+	size_t n = 0;
+	chiaki_mutex_lock(&s->cast_mtx);
+	while(s->cast_cnt > 0 && n == 0)
+	{
+		struct CastPkt *p = &s->cast_q[s->cast_head];
+		if(p->n <= cap)
+		{
+			memcpy(out, p->d, p->n);
+			n = p->n;
+		}
+		s->cast_bytes -= p->n;
+		free(p->d);
+		s->cast_head = (s->cast_head + 1) % CAST_SLOTS;
+		s->cast_cnt--;
+	}
+	chiaki_mutex_unlock(&s->cast_mtx);
+	return n;
+}
+
+void ol_cast_request_key(OlStream *s)
+{
+	if(s->session_ok && !s->viewer)
+		chiaki_session_request_idr(&s->session);
+}
+
+// ---- Seite des Zuschauers: derselbe Decoder wie beim normalen Stream, nur ohne Sitzung ----
+
+OlStream *ol_view_start(int hevc, int hw_decode)
+{
+	ol_init();
+	OlStream *s = calloc(1, sizeof(*s));
+	if(!s)
+		return NULL;
+	make_log(&s->log);
+	chiaki_mutex_init(&s->mtx, false);
+	chiaki_mutex_init(&s->rec_mtx, false);
+	chiaki_mutex_init(&s->rp_mtx, false);
+	chiaki_mutex_init(&s->cast_mtx, false);
+	s->viewer = 1;
+	s->codec_hevc = hevc ? 1 : 0;
+	s->audio_channels = 2;
+	s->audio_rate = 48000;
+	ChiakiCodec codec = hevc ? CHIAKI_CODEC_H265 : CHIAKI_CODEC_H264;
+	ChiakiErrorCode e = chiaki_ffmpeg_decoder_init(&s->decoder, &s->log, codec, 60, hw_decode ? "d3d11va" : NULL, NULL, frame_available, s);
+	if(e != CHIAKI_ERR_SUCCESS && hw_decode)
+		e = chiaki_ffmpeg_decoder_init(&s->decoder, &s->log, codec, 60, NULL, NULL, frame_available, s);
+	if(e != CHIAKI_ERR_SUCCESS)
+	{
+		free(s);
+		return NULL;
+	}
+	s->decoder_ok = 1;
+	chiaki_opus_decoder_init(&s->opus, &s->log);
+	s->opus.settings_cb = opus_settings_cb;
+	s->opus.frame_cb = opus_frame_cb;
+	s->opus.cb_user = s;
+	s->opus_ok = 1;
+	chiaki_opus_decoder_get_sink(&s->opus, &s->opus_sink);
+	s->state = 1;
+	snprintf(s->message, sizeof(s->message), "Zuschauen");
+	return s;
+}
+
+void ol_view_push(OlStream *s, int kind, const uint8_t *data, size_t len)
+{
+	if(!s || !s->viewer || !data || len == 0 || len > 2 * 1024 * 1024)
+		return;
+	// Der Decoder braucht etwas freien Platz hinter den Daten
+	uint8_t *buf = calloc(1, len + 128);
+	if(!buf)
+		return;
+	memcpy(buf, data, len);
+	if(kind == 2)
+	{
+		s->t_sample_us = now_us();
+		s->bytes_acc += len;
+		chiaki_ffmpeg_decoder_video_sample_cb(buf, len, 0, false, &s->decoder);
+	}
+	else if(kind == 4 && len >= CHIAKI_AUDIO_HEADER_SIZE)
+	{
+		ChiakiAudioHeader h;
+		chiaki_audio_header_load(&h, buf);
+		// nur sinnvolle Werte an den Decoder geben (die Daten kommen aus dem Netz)
+		if((h.channels == 1 || h.channels == 2) && h.rate == 48000 && h.frame_size > 0 && h.frame_size <= 5760 && s->opus_sink.header_cb)
+		{
+			s->opus_sink.header_cb(&h, s->opus_sink.user);
+			s->cast_ahdr_ok = 1;
+		}
+	}
+	else if(kind == 3 && s->cast_ahdr_ok && len <= 4096 && s->opus_sink.frame_cb)
+		s->opus_sink.frame_cb(buf, len, s->opus_sink.user);
+	free(buf);
+}
+
+// Nur fuer den Selbsttest ohne Konsole: speist die Weiterleitung so, als kaeme alles von der Konsole.
+void ol_cast_test_feed(OlStream *s, int kind, uint8_t *data, size_t len)
+{
+	if(!s || !s->viewer)
+		return;
+	if(kind == 2)
+		cast_video(s, data, len);
+	else if(kind == 4 && len >= CHIAKI_AUDIO_HEADER_SIZE)
+	{
+		ChiakiAudioHeader h;
+		chiaki_audio_header_load(&h, data);
+		cast_tap_header(&h, s);
+	}
+	else if(kind == 3)
+		cast_tap_frame(data, len, s);
+}
+
+void ol_view_stop(OlStream *s)
+{
+	if(!s || !s->viewer)
+		return;
+	chiaki_mutex_lock(&s->cast_mtx);
+	s->cast_on = 0;
+	cast_clear_locked(s);
+	chiaki_mutex_unlock(&s->cast_mtx);
+	chiaki_opus_decoder_fini(&s->opus);
+	chiaki_ffmpeg_decoder_fini(&s->decoder);
+	sws_freeContext(s->sws);
+	sws_freeContext(s->sws12);
+	free(s->nv12);
+	free(s->rgba);
+	chiaki_mutex_fini(&s->cast_mtx);
+	chiaki_mutex_fini(&s->rp_mtx);
+	chiaki_mutex_fini(&s->rec_mtx);
+	chiaki_mutex_fini(&s->mtx);
+	free(s->vhdr);
+	free(s);
+}
+
 // Pruefung ohne Konto: oeffnet nur den Benachrichtigungs-Kanal mit absichtlich ungueltiger Anmeldung.
 void ol_psn_wstest(const char *host)
 {
@@ -993,6 +1260,7 @@ OlStream *ol_stream_start(const OlStreamParams *p, char *err, size_t err_size)
 	chiaki_mutex_init(&s->mtx, false);
 	chiaki_mutex_init(&s->rec_mtx, false);
 	chiaki_mutex_init(&s->rp_mtx, false);
+	chiaki_mutex_init(&s->cast_mtx, false);
 	s->audio_channels = 2;
 	s->audio_rate = 48000;
 	snprintf(s->message, sizeof(s->message), "Verbinde ...");
@@ -1060,8 +1328,12 @@ OlStream *ol_stream_start(const OlStreamParams *p, char *err, size_t err_size)
 	s->opus.frame_cb = opus_frame_cb;
 	s->opus.cb_user = s;
 	s->opus_ok = 1;
+	// Ton geht ueber eine Abzweigung (fuer "Zuschauen") an den Decoder
+	chiaki_opus_decoder_get_sink(&s->opus, &s->opus_sink);
 	ChiakiAudioSink sink;
-	chiaki_opus_decoder_get_sink(&s->opus, &sink);
+	sink.user = s;
+	sink.header_cb = cast_tap_header;
+	sink.frame_cb = cast_tap_frame;
 	chiaki_session_set_audio_sink(&s->session, &sink);
 	// Mikrofon: Opus-Kodierer und Audio-Sender vorbereiten (Ton geht erst nach ol_mic_enable zur Konsole)
 	{
@@ -1289,6 +1561,10 @@ void ol_stream_stop(OlStream *s)
 	s->rp_secs = 0;
 	rp_clear_locked(s);
 	chiaki_mutex_unlock(&s->rp_mtx);
+	chiaki_mutex_lock(&s->cast_mtx);
+	s->cast_on = 0;
+	cast_clear_locked(s);
+	chiaki_mutex_unlock(&s->cast_mtx);
 	free(s->vhdr);
 	free(s);
 }

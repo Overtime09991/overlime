@@ -107,6 +107,13 @@ extern "C" {
     fn ol_psn_duid(out: *mut c_char, out_size: usize) -> c_int;
     fn ol_psn_wstest(host: *const c_char);
     fn ol_stream_cant_display(s: *mut OlStream) -> c_int;
+    fn ol_cast_enable(s: *mut OlStream, on: c_int);
+    fn ol_cast_pop(s: *mut OlStream, out: *mut u8, cap: usize) -> usize;
+    fn ol_cast_request_key(s: *mut OlStream);
+    fn ol_view_start(hevc: c_int, hw_decode: c_int) -> *mut OlStream;
+    fn ol_view_push(s: *mut OlStream, kind: c_int, data: *const u8, len: usize);
+    fn ol_view_stop(s: *mut OlStream);
+    fn ol_cast_test_feed(s: *mut OlStream, kind: c_int, data: *mut u8, len: usize);
     fn ol_psn_list(token: *const c_char, out: *mut OlPsnDevice, max: c_int, err: *mut c_char, err_size: usize) -> c_int;
     pub fn chiaki_lib_init() -> c_int;
     pub fn ol_init();
@@ -221,6 +228,8 @@ impl Paired {
 
 pub struct Stream {
     ptr: *mut OlStream,
+    /// true: nur Decoder beim Zuschauen, keine Sitzung mit einer Konsole
+    viewer: bool,
 }
 unsafe impl Send for Stream {}
 unsafe impl Sync for Stream {}
@@ -291,7 +300,42 @@ impl Stream {
         if ptr.is_null() {
             return Err(cstr(&err));
         }
-        Ok(Stream { ptr })
+        Ok(Stream { ptr, viewer: false })
+    }
+
+    // ---- Zuschauen ----
+
+    /// Decoder für die Übertragung eines Freundes. Darauf nur Bild und Ton abfragen.
+    pub fn viewer(hevc: bool, hw_decode: bool) -> Option<Stream> {
+        let ptr = unsafe { ol_view_start(hevc as c_int, hw_decode as c_int) };
+        (!ptr.is_null()).then_some(Stream { ptr, viewer: true })
+    }
+
+    /// Nur auf einem Zuschauer-Decoder, immer aus demselben Thread.
+    pub fn view_push(&self, kind: u8, data: &[u8]) {
+        if self.viewer {
+            unsafe { ol_view_push(self.ptr, kind as c_int, data.as_ptr(), data.len()) };
+        }
+    }
+
+    /// Nur für den Selbsttest: Daten wie von der Konsole in die Weiterleitung geben.
+    pub fn cast_test_feed(&self, kind: u8, data: &[u8]) {
+        let mut d = data.to_vec();
+        d.resize(data.len() + 128, 0);
+        unsafe { ol_cast_test_feed(self.ptr, kind as c_int, d.as_mut_ptr(), data.len()) };
+    }
+
+    pub fn cast_enable(&self, on: bool) {
+        unsafe { ol_cast_enable(self.ptr, on as c_int) };
+    }
+
+    /// Nächstes Paket für die Weiterleitung, Rückgabe: Länge (0 = nichts da).
+    pub fn cast_pop(&self, out: &mut [u8]) -> usize {
+        unsafe { ol_cast_pop(self.ptr, out.as_mut_ptr(), out.len()) }
+    }
+
+    pub fn cast_request_key(&self) {
+        unsafe { ol_cast_request_key(self.ptr) };
     }
 
     /// Die Konsole zeigt gerade etwas, das nicht übertragen werden darf.
@@ -454,7 +498,11 @@ impl Stream {
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        unsafe { ol_stream_stop(self.ptr) }
+        if self.viewer {
+            unsafe { ol_view_stop(self.ptr) }
+        } else {
+            unsafe { ol_stream_stop(self.ptr) }
+        }
     }
 }
 

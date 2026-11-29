@@ -52,6 +52,8 @@ pub enum Event {
     Presence(Vec<Friend>),
     Room { room: String, members: Vec<Member> },
     Invite { from: String, name: String, room: String },
+    /// Ein Freund lässt dich bei seinem Spiel zuschauen
+    CastInvite { from: String, name: String },
     Error(String),
 }
 
@@ -598,6 +600,9 @@ fn net_loop(secret: [u8; 32], mut name: String, server: String, sh: Arc<Shared>,
                             }
                             drop(sp);
                             let _ = etx.send(Event::Room { room, members });
+                        }
+                        Some("cast_invite") => {
+                            let _ = etx.send(Event::CastInvite { from: v["from"].as_str().unwrap_or("").to_string(), name: v["name"].as_str().unwrap_or("").to_string() });
                         }
                         Some("invite") => {
                             let _ = etx.send(Event::Invite { from: v["from"].as_str().unwrap_or("").to_string(), name: v["name"].as_str().unwrap_or("").to_string(), room: v["room"].as_str().unwrap_or("").to_string() });

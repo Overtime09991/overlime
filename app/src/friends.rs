@@ -10,6 +10,8 @@ pub struct Invite {
     pub name: String,
     pub room: String,
     pub at: f64,
+    /// true: Einladung zum Zuschauen statt Anruf
+    pub cast: bool,
 }
 
 /// Sanfter Klingelton: zwei weiche Töne, dann eine Pause (wiederholt sich).
@@ -138,8 +140,15 @@ impl App {
                 VEvent::Invite { from, name, room } => {
                     if !self.blocked_ids().contains(&from) {
                         self.v_invites.retain(|i| i.from != from);
-                        self.v_invites.push(Invite { from, name: name.clone(), room, at: now });
+                        self.v_invites.push(Invite { from, name: name.clone(), room, at: now, cast: false });
                         self.toasts.push((format!("{name} lädt dich in einen Sprachraum ein"), 2, self.now));
+                    }
+                }
+                VEvent::CastInvite { from, name } => {
+                    if !self.blocked_ids().contains(&from) {
+                        self.v_invites.retain(|i| i.from != from);
+                        self.v_invites.push(Invite { from, name: name.clone(), room: String::new(), at: now, cast: true });
+                        self.toasts.push((format!("{name} lässt dich zuschauen"), 2, self.now));
                     }
                 }
                 VEvent::Error(m) => self.v_status = m,
@@ -236,8 +245,8 @@ impl App {
                         let (r, _) = ui.allocate_exact_size(Vec2::splat(46.0), egui::Sense::hover());
                         avatar(ui.painter(), r.center(), 19.0, &inv.name, name_color(&inv.from), Some(pulse));
                         ui.vertical(|ui| {
-                            ui.label(RichText::new(format!("Anruf von {}", inv.name)).size(15.5).strong());
-                            ui.label(RichText::new(format!("Sprachraum beitreten  •  {} {}", ic::KEYBOARD, "Y = Annehmen, N = Ablehnen")).color(TEXT_DIM).size(12.0));
+                            ui.label(RichText::new(if inv.cast { format!("{} lässt dich zuschauen", inv.name) } else { format!("Anruf von {}", inv.name) }).size(15.5).strong());
+                            ui.label(RichText::new(format!("{}  •  {} {}", lang::tr(if inv.cast { "Spiel ansehen" } else { "Sprachraum beitreten" }), ic::KEYBOARD, "Y = Annehmen, N = Ablehnen")).color(TEXT_DIM).size(12.0));
                         });
                         ui.add_space(16.0);
                         if ui.add(egui::Button::new(RichText::new(format!("{}  Annehmen", ic::PHONE_CALL)).color(Color32::WHITE).size(14.0)).fill(GREEN.gamma_multiply(0.85)).rounding(12.0).min_size(Vec2::new(120.0, 38.0))).clicked() {
@@ -253,7 +262,9 @@ impl App {
         });
         if let Some(i) = accept {
             let inv = self.v_invites.remove(i);
-            if let Some(v) = &self.voice {
+            if inv.cast {
+                self.watch_begin(&inv.from, &inv.name);
+            } else if let Some(v) = &self.voice {
                 v.join(Some(inv.room));
             }
         } else if let Some(i) = decline {

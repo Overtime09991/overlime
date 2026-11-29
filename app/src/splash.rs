@@ -4,6 +4,7 @@ use std::f32::consts::PI;
 
 /// Neuigkeiten, die nach dem Update gezeigt werden.
 pub const NEWS: &[&str] = &[
+    "Freunde bei deinem Spiel zuschauen lassen",
     "Absturz beim Verbinden behoben",
     "Verbindung von unterwegs repariert",
     "PSN-Anmeldung repariert",

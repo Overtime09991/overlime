@@ -143,6 +143,15 @@ int ol_trim(const char *in_path, const char *out_path, int64_t start_ms, int64_t
 int ol_stream_standby(OlStream *s);
 // 1 = die Konsole zeigt gerade etwas, das nicht uebertragen werden darf
 int ol_stream_cant_display(OlStream *s);
+// "Zuschauen": Gastgeber
+void ol_cast_enable(OlStream *s, int on);
+size_t ol_cast_pop(OlStream *s, uint8_t *out, size_t cap);
+void ol_cast_request_key(OlStream *s);
+// "Zuschauen": Zuschauer (Decoder ohne Sitzung)
+OlStream *ol_view_start(int hevc, int hw_decode);
+void ol_view_push(OlStream *s, int kind, const uint8_t *data, size_t len);
+void ol_view_stop(OlStream *s);
+void ol_cast_test_feed(OlStream *s, int kind, uint8_t *data, size_t len);
 
 // ---- Replay-Clips
 int ol_replay_enable(OlStream *s, int secs);
