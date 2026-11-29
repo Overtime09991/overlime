@@ -141,6 +141,8 @@ int ol_trim(const char *in_path, const char *out_path, int64_t start_ms, int64_t
 
 // ---- Ruhemodus
 int ol_stream_standby(OlStream *s);
+// 1 = die Konsole zeigt gerade etwas, das nicht uebertragen werden darf
+int ol_stream_cant_display(OlStream *s);
 
 // ---- Replay-Clips
 int ol_replay_enable(OlStream *s, int secs);

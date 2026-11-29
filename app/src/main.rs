@@ -48,7 +48,7 @@ const GREEN: Color32 = Color32::from_rgb(52, 211, 153);
 const YELLOW: Color32 = Color32::from_rgb(251, 191, 36);
 const RED: Color32 = Color32::from_rgb(248, 113, 113);
 const TEXT_DIM: Color32 = Color32::from_rgb(128, 141, 170);
-const VERSION: &str = "0.54";
+const VERSION: &str = "0.55";
 
 #[derive(PartialEq, Clone, Copy)]
 enum Page {
@@ -4064,6 +4064,13 @@ impl App {
                     }
                 }
                 let hud = parts.join("  •  ");
+                if s.stream.cant_display() || std::env::args().any(|a| a == "--demo-cant-display") {
+                    let box_r = Rect::from_center_size(full.center(), Vec2::new(560.0f32.min(full.width() - 40.0), 96.0));
+                    let p = ui.painter();
+                    p.rect_filled(box_r, Rounding::same(14.0), Color32::from_black_alpha(215));
+                    p.text(box_r.center() - Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, lang::tr("Dieses Bild darf die Konsole nicht übertragen"), FontId::proportional(18.0), Color32::WHITE);
+                    p.text(box_r.center() + Vec2::new(0.0, 18.0), Align2::CENTER_CENTER, lang::tr("Das ist bei manchen Systembildschirmen normal. Sobald etwas anderes erscheint, geht es weiter."), FontId::proportional(12.5), TEXT_DIM);
+                }
                 if show_hud && !hud.is_empty() {
                     let hud = if items & (1 << 10) != 0 { format!("{hud}  •  {}", perf::load_text()) } else { hud };
                     let bar_shift = 52.0 * ctx.animate_bool_with_time(egui::Id::new("bar_anim"), show_ui, 0.25);

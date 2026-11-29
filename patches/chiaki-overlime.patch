@@ -50,6 +50,15 @@
  #define UUIDV4_STR_LEN 37
  #define SECOND_US 1000000L
  #define MILLISECONDS_US 1000L
+@@ -81,7 +93,7 @@
+ // Maximum WebSocket frame size currently supported by libcurl
+ #define WEBSOCKET_MAX_FRAME_SIZE 64 * 1024
+ #define SESSION_CREATION_TIMEOUT_SEC 30
+-#define SESSION_START_TIMEOUT_SEC 30
++#define SESSION_START_TIMEOUT_SEC 75 /* OVERLIME: eine PS5 im Ruhemodus braucht beim Aufwecken laenger */
+ #define SESSION_DELETION_TIMEOUT_SEC 3
+ #define SELECT_CANDIDATE_TIMEOUT_SEC 0.5F
+ #define SELECT_CANDIDATE_TRIES 20
 @@ -464,7 +476,7 @@
      ChiakiHolepunchDeviceInfo **devices, size_t *device_count,
      ChiakiLog *log)

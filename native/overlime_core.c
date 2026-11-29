@@ -168,6 +168,7 @@ struct RpAu { uint8_t *d; size_t n; uint64_t t; int key; };
 struct RpAud { int16_t *d; size_t frames; uint32_t ch; uint64_t t; };
 
 struct OlStream {
+	volatile int cant_display; // die Konsole darf das aktuelle Bild nicht uebertragen
 	ChiakiLog log;
 	ChiakiSession session;
 	ChiakiFfmpegDecoder decoder;
@@ -970,6 +971,18 @@ static ChiakiHolepunchSession psn_connect(OlStream *s, const OlStreamParams *p, 
 	return hp;
 }
 
+// Der Kern ruft diese Funktion ohne Pruefung auf: sie MUSS gesetzt sein, sonst stuerzt die App ab.
+static void cant_display_cb(void *user, bool cant_display)
+{
+	OlStream *s = user;
+	s->cant_display = cant_display ? 1 : 0;
+}
+
+int ol_stream_cant_display(OlStream *s)
+{
+	return s->cant_display;
+}
+
 OlStream *ol_stream_start(const OlStreamParams *p, char *err, size_t err_size)
 {
 	ol_init();
@@ -1017,6 +1030,12 @@ OlStream *ol_stream_start(const OlStreamParams *p, char *err, size_t err_size)
 		goto fail;
 	}
 	s->session_ok = 1;
+	{
+		ChiakiCtrlDisplaySink ds;
+		ds.user = s;
+		ds.cantdisplay_cb = cant_display_cb;
+		chiaki_session_ctrl_set_display_sink(&s->session, &ds);
+	}
 	chiaki_controller_state_set_idle(&s->ctrl_state);
 	chiaki_orientation_tracker_init(&s->orient);
 	chiaki_accel_new_zero_set_inactive(&s->accel_zero, false);

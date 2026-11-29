@@ -106,6 +106,7 @@ pub struct OlStream {
 extern "C" {
     fn ol_psn_duid(out: *mut c_char, out_size: usize) -> c_int;
     fn ol_psn_wstest(host: *const c_char);
+    fn ol_stream_cant_display(s: *mut OlStream) -> c_int;
     fn ol_psn_list(token: *const c_char, out: *mut OlPsnDevice, max: c_int, err: *mut c_char, err_size: usize) -> c_int;
     pub fn chiaki_lib_init() -> c_int;
     pub fn ol_init();
@@ -291,6 +292,11 @@ impl Stream {
             return Err(cstr(&err));
         }
         Ok(Stream { ptr })
+    }
+
+    /// Die Konsole zeigt gerade etwas, das nicht übertragen werden darf.
+    pub fn cant_display(&self) -> bool {
+        unsafe { ol_stream_cant_display(self.ptr) != 0 }
     }
 
     pub fn status(&self) -> (i32, bool, String, u64, i32, i32, u32, u32, i32) {

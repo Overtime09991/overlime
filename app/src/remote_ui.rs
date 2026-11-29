@@ -85,7 +85,7 @@ impl App {
                 });
             }
             if self.starting.is_some() {
-                ui.label(RichText::new("Der Verbindungsaufbau über PSN kann bis zu einer Minute dauern.").size(12.0).color(TEXT_DIM));
+                ui.label(RichText::new("Schläft die Konsole, wird sie dabei aufgeweckt. Das kann bis zu zwei Minuten dauern.").size(12.0).color(TEXT_DIM));
             }
         });
     }
