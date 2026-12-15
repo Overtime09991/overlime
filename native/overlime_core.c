@@ -183,6 +183,7 @@ struct OlStream {
 	int viewer; // 1 = nur Decoder beim Zuschauer, keine Sitzung
 	ChiakiAudioSink opus_sink;
 	volatile int cant_display; // die Konsole darf das aktuelle Bild nicht uebertragen
+	volatile int pin_req;      // 0 nein, 1 Anmeldecode gefragt, 2 gefragt, weil der vorige falsch war
 	ChiakiLog log;
 	ChiakiSession session;
 	ChiakiFfmpegDecoder decoder;
@@ -891,6 +892,7 @@ static void event_cb(ChiakiEvent *ev, void *user)
 			s->rumble_new = 1;
 			break;
 		case CHIAKI_EVENT_LOGIN_PIN_REQUEST:
+			s->pin_req = ev->login_pin_request.pin_incorrect ? 2 : 1;
 			snprintf(s->message, sizeof(s->message), "Die Konsole verlangt eine Login-PIN");
 			break;
 		default:
@@ -1243,6 +1245,22 @@ static void cant_display_cb(void *user, bool cant_display)
 {
 	OlStream *s = user;
 	s->cant_display = cant_display ? 1 : 0;
+}
+
+// Wurde ein Anmeldecode verlangt? 0 = nein, 1 = ja, 2 = ja, der vorige war falsch. Setzt die Anzeige zurueck.
+int ol_stream_pin_take(OlStream *s)
+{
+	int v = s->pin_req;
+	s->pin_req = 0;
+	return v;
+}
+
+// Anmeldecode (Ziffern) an die Konsole geben. 0 = Erfolg.
+int ol_stream_set_pin(OlStream *s, const char *digits)
+{
+	if(!s || !digits || !digits[0] || strlen(digits) > 16)
+		return 1;
+	return chiaki_session_set_login_pin(&s->session, (const uint8_t *)digits, strlen(digits)) == CHIAKI_ERR_SUCCESS ? 0 : 2;
 }
 
 int ol_stream_cant_display(OlStream *s)

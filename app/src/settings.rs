@@ -14,6 +14,8 @@ pub struct Profile {
 pub struct Settings {
     pub language: usize, // 0 Deutsch, 1 English
     pub interp: bool,
+    /// Bitrate (Mbit/s) bei „Von unterwegs“ (Verbindung über das Internet)
+    pub remote_bitrate: f32,
     pub hud_items: u32,
     pub hud_pos: usize,  // 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts
     pub hud_size: usize, // 0 klein, 1 normal, 2 groß
@@ -94,6 +96,7 @@ impl Default for Settings {
             profiles: vec![],
             language: if crate::winui::system_is_german() { 0 } else { 1 },
             interp: false,
+            remote_bitrate: 15.0,
             hud_items: 0x0FF,
             hud_pos: 0,
             hud_size: 1,
@@ -232,6 +235,7 @@ impl Settings {
                 "eq_treble" => s.eq_treble = v.trim().parse().unwrap_or(0.0f32).clamp(-8.0, 8.0),
                 "language" => s.language = v.trim().parse().unwrap_or(0usize).min(1),
                 "interp" => s.interp = v.trim() == "true",
+                "remote_bitrate" => s.remote_bitrate = v.trim().parse().unwrap_or(15.0f32).clamp(2.0, 60.0),
                 "hud_items" => s.hud_items = v.trim().parse().unwrap_or(0x0FFu32) & 0x7FF,
                 "hud_pos" => s.hud_pos = v.trim().parse().unwrap_or(0usize).min(3),
                 "hud_size" => s.hud_size = v.trim().parse().unwrap_or(1usize).min(2),
@@ -336,6 +340,7 @@ impl Settings {
         text.push_str(&format!("tune_dead_l={}\ntune_dead_r={}\ntune_sens_l={}\ntune_sens_r={}\ntune_curve_l={}\ntune_curve_r={}\naim_slow={}\naim_slow_pct={}\n", self.tune_dead_l, self.tune_dead_r, self.tune_sens_l, self.tune_sens_r, self.tune_curve_l, self.tune_curve_r, self.aim_slow, self.aim_slow_pct));
         text.push_str(&format!("hud_items={}\nhud_pos={}\nhud_size={}\nhud_box={}\n", self.hud_items, self.hud_pos, self.hud_size, self.hud_box));
         text.push_str(&format!("interp={}\n", self.interp));
+        text.push_str(&format!("remote_bitrate={}\n", self.remote_bitrate));
         text.push_str(&format!("language={}\n", self.language));
         for (id, p) in &self.profiles {
             text.push_str(&format!("profile={}|{}|{}|{}|{}\n", id, p.resolution, p.fps, p.bitrate, p.codec));

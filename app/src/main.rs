@@ -50,7 +50,7 @@ const GREEN: Color32 = Color32::from_rgb(52, 211, 153);
 const YELLOW: Color32 = Color32::from_rgb(251, 191, 36);
 const RED: Color32 = Color32::from_rgb(248, 113, 113);
 const TEXT_DIM: Color32 = Color32::from_rgb(128, 141, 170);
-const VERSION: &str = "0.56";
+const VERSION: &str = "0.57";
 
 #[derive(PartialEq, Clone, Copy)]
 enum Page {
@@ -192,6 +192,8 @@ struct App {
     skip_login: bool,
     /// Anmelde-Assistent noch einmal zeigen (für „Von unterwegs“)
     relogin: bool,
+    /// Anmeldecode-Abfrage der PS5: (Eingabe, vorheriger Code war falsch)
+    pin_input: Option<(String, bool)>,
     cast_host: Option<cast::Host>,
     viewing: Option<cast_ui::Viewing>,
     remote_devices: Option<Vec<remote::Device>>,
@@ -396,6 +398,7 @@ impl App {
             update_err: String::new(),
             skip_login: false,
             relogin: false,
+            pin_input: None,
             cast_host: None,
             viewing: None,
             remote_devices: None,
@@ -791,6 +794,10 @@ impl App {
             let r = Rect::from_center_size(full.center(), Vec2::new(1280.0 * scale, 720.0 * scale));
             gpu.paint(ui.painter(), r);
         });
+        if std::env::args().any(|a| a == "--demo-pin") && self.pin_input.is_none() {
+            self.pin_input = Some((String::new(), std::env::args().any(|a| a == "--demo-pin-wrong")));
+        }
+        self.pin_dialog(ctx);
         let top = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("demo_hud")));
         let parts = ["1920x1080", "60 FPS", "Ping 11 ms", "Dek. 3.2 ms", "27.4 Mbit/s", "4 Pakete verloren", "Controller", "Ton ok", "21:45", "Akku voll", "CPU 4 % • RAM 210 MB"];
         let hud: Vec<String> = parts.iter().enumerate().filter(|(i, _)| self.settings.hud_items & (1 << i) != 0).map(|(_, p)| lang::tr(p)).collect();
@@ -896,7 +903,8 @@ impl App {
             width: w,
             height: h,
             fps,
-            bitrate_kbps: (self.settings.bitrate * 1000.0) as i32,
+            // Übers Internet gilt die eigene, niedrigere Bitrate (der Upload zu Hause ist meist der Engpass)
+            bitrate_kbps: (if via_psn { self.settings.bitrate.min(self.settings.remote_bitrate) } else { self.settings.bitrate } * 1000.0) as i32,
             hevc,
             hw_decode: true,
             dualsense: self.settings.ds_features && self.pad.is_dualsense(),
@@ -3778,8 +3786,77 @@ impl App {
         neutral
     }
 
+    /// Fragt den Anmeldecode der PS5 ab. Gibt true zurück, wenn abgebrochen wurde.
+    fn pin_dialog(&mut self, ctx: &egui::Context) -> bool {
+        let mut stop = false;
+        if self.pin_input.is_none() {
+            return false;
+        }
+        {
+            let mut send: Option<String> = None;
+            let mut cancel = false;
+            let mut pin = self.pin_input.clone().unwrap_or_default();
+            egui::Window::new("pin_dialog")
+                .title_bar(false)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
+                .frame(egui::Frame::none().fill(th_card()).rounding(18.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5))).inner_margin(egui::Margin::same(24.0)))
+                .show(ctx, |ui| {
+                    ui.set_width(380.0);
+                    ui.label(RichText::new(format!("{}  Anmeldecode der PS5", ic::LOCK_KEY)).size(19.0).strong());
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("Die PS5 verlangt vor dem Start deinen Anmeldecode (die Ziffern, die du sonst am Controller eingibst).").color(TEXT_DIM).size(13.0));
+                    if pin.1 {
+                        ui.add_space(4.0);
+                        ui.label(RichText::new("Der Code war falsch. Bitte noch einmal versuchen.").color(RED).size(13.0));
+                    }
+                    ui.add_space(10.0);
+                    let r = ui.add(egui::TextEdit::singleline(&mut pin.0).password(true).hint_text(RichText::new("Code").color(TEXT_DIM)).desired_width(f32::INFINITY).font(FontId::proportional(22.0)));
+                    pin.0.retain(|c| c.is_ascii_digit());
+                    pin.0.truncate(8);
+                    r.request_focus();
+                    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(pin.0.len() >= 4, big_button("Senden", th_blue()).min_size(Vec2::new(190.0, 40.0))).clicked() || (enter && pin.0.len() >= 4) {
+                            send = Some(pin.0.clone());
+                        }
+                        if ui.add(egui::Button::new("Abbrechen").fill(th_card_hover()).rounding(10.0).min_size(Vec2::new(150.0, 40.0))).clicked() {
+                            cancel = true;
+                        }
+                    });
+                    ui.add_space(4.0);
+                    ui.label(RichText::new("Der Code wird nirgends gespeichert.").color(TEXT_DIM).size(11.5));
+                });
+            self.pin_input = Some(pin);
+            if let Some(code) = send {
+                if let Some(s) = self.session.as_ref() {
+                    s.stream.set_pin(&code);
+                }
+                self.pin_input = None;
+            }
+            if cancel {
+                self.pin_input = None;
+                stop = true;
+            }
+        }
+        stop
+    }
+
     fn stream_ui(&mut self, ctx: &egui::Context) {
         let mut stop = false;
+        // Die PS5 verlangt ihren Anmeldecode (Einstellungen > Benutzer und Konten > Anmeldeeinstellungen)
+        if let Some(s) = self.session.as_ref() {
+            match s.stream.pin_take() {
+                1 => self.pin_input = Some((String::new(), false)),
+                2 => self.pin_input = Some((String::new(), true)),
+                _ => {}
+            }
+        }
+        if self.pin_dialog(ctx) {
+            stop = true;
+        }
         let mut open_menu = false;
         let mut bar_shot = false;
         let mut bar_rec = false;

@@ -143,6 +143,8 @@ int ol_trim(const char *in_path, const char *out_path, int64_t start_ms, int64_t
 int ol_stream_standby(OlStream *s);
 // 1 = die Konsole zeigt gerade etwas, das nicht uebertragen werden darf
 int ol_stream_cant_display(OlStream *s);
+int ol_stream_pin_take(OlStream *s);
+int ol_stream_set_pin(OlStream *s, const char *digits);
 // "Zuschauen": Gastgeber
 void ol_cast_enable(OlStream *s, int on);
 size_t ol_cast_pop(OlStream *s, uint8_t *out, size_t cap);

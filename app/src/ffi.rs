@@ -107,6 +107,8 @@ extern "C" {
     fn ol_psn_duid(out: *mut c_char, out_size: usize) -> c_int;
     fn ol_psn_wstest(host: *const c_char);
     fn ol_stream_cant_display(s: *mut OlStream) -> c_int;
+    fn ol_stream_pin_take(s: *mut OlStream) -> c_int;
+    fn ol_stream_set_pin(s: *mut OlStream, digits: *const c_char) -> c_int;
     fn ol_cast_enable(s: *mut OlStream, on: c_int);
     fn ol_cast_pop(s: *mut OlStream, out: *mut u8, cap: usize) -> usize;
     fn ol_cast_request_key(s: *mut OlStream);
@@ -336,6 +338,22 @@ impl Stream {
 
     pub fn cast_request_key(&self) {
         unsafe { ol_cast_request_key(self.ptr) };
+    }
+
+    /// Hat die Konsole einen Anmeldecode verlangt? 0 = nein, 1 = ja, 2 = ja, der vorige war falsch.
+    pub fn pin_take(&self) -> u8 {
+        if self.viewer {
+            return 0;
+        }
+        unsafe { ol_stream_pin_take(self.ptr) as u8 }
+    }
+
+    /// Anmeldecode (nur Ziffern) an die Konsole geben. Wird nirgends gespeichert.
+    pub fn set_pin(&self, digits: &str) -> bool {
+        match std::ffi::CString::new(digits) {
+            Ok(c) => unsafe { ol_stream_set_pin(self.ptr, c.as_ptr()) == 0 },
+            Err(_) => false,
+        }
     }
 
     /// Die Konsole zeigt gerade etwas, das nicht übertragen werden darf.

@@ -84,6 +84,13 @@ impl App {
                     });
                 });
             }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Bitrate von unterwegs").size(12.5).color(TEXT_DIM));
+                ui.spacing_mut().slider_width = 170.0;
+                ui.add(egui::Slider::new(&mut self.settings.remote_bitrate, 3.0..=60.0).suffix(" Mbit/s"));
+            });
+            ui.label(RichText::new("Gilt nur für diese Verbindung. Entscheidend ist der Upload bei der Konsole zu Hause. Bei Rucklern niedriger stellen, die Konsole senkt die Rate bei Paketverlust zusätzlich selbst.").size(11.5).color(TEXT_DIM));
             if self.starting.is_some() {
                 ui.label(RichText::new("Schläft die Konsole, wird sie dabei aufgeweckt. Das kann bis zu zwei Minuten dauern.").size(12.0).color(TEXT_DIM));
             }
