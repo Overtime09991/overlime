@@ -24,6 +24,43 @@ pub fn tile(ui: &mut egui::Ui, w: f32, title: &str, value: &str, sub: &str, colo
     p.text(rect.min + Vec2::new(20.0, 76.0), Align2::LEFT_TOP, sub, FontId::proportional(12.0), color.gamma_multiply(al));
 }
 
+/// Kürzt einen Text mit „…“, bis er in die Breite passt.
+fn fit_text(p: &egui::Painter, text: &str, font: FontId, max_w: f32) -> String {
+    if p.layout_no_wrap(text.to_string(), font.clone(), Color32::WHITE).size().x <= max_w {
+        return text.to_string();
+    }
+    let mut t: String = text.to_string();
+    while t.chars().count() > 1 {
+        t.pop();
+        let cand = format!("{}…", t.trim_end());
+        if p.layout_no_wrap(cand.clone(), font.clone(), Color32::WHITE).size().x <= max_w {
+            return cand;
+        }
+    }
+    text.to_string()
+}
+
+/// Große anklickbare Karte mit Symbol, Titel und Zusatzzeile.
+fn quick_card(ui: &mut egui::Ui, w: f32, icon: &str, accent: Color32, title: &str, sub: &str, ent: f32) -> bool {
+    let (rect0, resp) = ui.allocate_exact_size(Vec2::new(w, 82.0), egui::Sense::click());
+    let h = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.15);
+    let rect = rect0.translate(Vec2::new(0.0, (1.0 - ent) * 18.0 - 3.0 * h));
+    let p = ui.painter().with_clip_rect(rect0.expand(24.0));
+    if h > 0.01 {
+        p.rect_filled(rect.translate(Vec2::new(0.0, 5.0)).expand(1.0), Rounding::same(17.0), Color32::from_black_alpha((70.0 * h * ent) as u8));
+    }
+    p.rect_filled(rect, Rounding::same(16.0), th_card().lerp_to_gamma(th_card_hover(), h).gamma_multiply(ent));
+    p.rect_stroke(rect, Rounding::same(16.0), Stroke::new(1.0, accent.gamma_multiply((0.10 + 0.50 * h) * ent)));
+    let tile = Rect::from_min_size(rect.min + Vec2::new(16.0, 18.0), Vec2::splat(46.0));
+    p.rect_filled(tile, Rounding::same(13.0), accent.gamma_multiply((0.20 + 0.25 * h) * ent));
+    p.text(tile.center(), Align2::CENTER_CENTER, icon, FontId::proportional(24.0), accent.gamma_multiply(ent));
+    let max_w = rect.width() - 74.0 - 34.0;
+    p.text(rect.min + Vec2::new(74.0, 24.0), Align2::LEFT_CENTER, fit_text(&p, title, FontId::proportional(15.5), max_w), FontId::proportional(15.5), Color32::WHITE.gamma_multiply(ent));
+    p.text(rect.min + Vec2::new(74.0, 46.0), Align2::LEFT_CENTER, fit_text(&p, sub, FontId::proportional(12.0), max_w), FontId::proportional(12.0), TEXT_DIM.gamma_multiply(ent));
+    p.text(rect.right_center() + Vec2::new(-18.0 + 4.0 * h, 0.0), Align2::CENTER_CENTER, ic::CARET_RIGHT, FontId::proportional(15.0), Color32::from_white_alpha((50.0 + 140.0 * h) as u8).gamma_multiply(ent));
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+}
+
 pub fn check_row(ui: &mut egui::Ui, done: bool, title: &str, sub: &str) {
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(Vec2::splat(26.0), egui::Sense::hover());
@@ -139,8 +176,16 @@ impl App {
             if n.chars().count() > 22 { n.chars().take(21).collect::<String>() + "…" } else { n }
         };
 
+        // Aufnahmen für „Zuletzt aufgenommen“ (alle paar Sekunden neu lesen)
+        let ctx0 = ui.ctx().clone();
+        self.gallery_poll_thumbs(&ctx0);
+        if t - self.gal_t > 4.0 {
+            self.gal_t = t;
+            self.gal_items = list_media(500);
+        }
+        let setup_done = (found > 0 && have_psn && !self.paired.is_empty() && pad_ok) || std::env::args().any(|a| a == "--demo-ready");
         let ps = self.page_since;
-        let ent = [fade(t, ps + 0.05, 0.5), fade(t, ps + 0.13, 0.5), fade(t, ps + 0.21, 0.5), fade(t, ps + 0.29, 0.5), fade(t, ps + 0.37, 0.55), fade(t, ps + 0.45, 0.55)];
+        let ent = [fade(t, ps + 0.05, 0.5), fade(t, ps + 0.13, 0.5), fade(t, ps + 0.21, 0.5), fade(t, ps + 0.29, 0.5), fade(t, ps + 0.37, 0.55), fade(t, ps + 0.45, 0.55), fade(t, ps + 0.53, 0.55), fade(t, ps + 0.61, 0.55)];
         let hero_console = self.consoles.iter().find(|c| c.state == State::Ready).or(self.consoles.first()).map(|c| (c.is_ps5, c.state == State::Ready));
         let found_a = ui.ctx().animate_value_with_time(egui::Id::new("anim_found"), found as f32, 0.7).round() as i32;
         let paired_a = ui.ctx().animate_value_with_time(egui::Id::new("anim_paired"), paired_found as f32, 0.7).round() as i32;
@@ -210,6 +255,48 @@ impl App {
 
             ui.add_space(14.0);
 
+            // Schnellaktionen
+            {
+                let gap = 10.0;
+                // Schmale Fenster: 2 mal 2 Karten, breite: eine Reihe mit 4
+                let wide = ui.available_width() >= 880.0;
+                let w4 = if wide { ((ui.available_width() - gap * 3.0) / 4.0).max(140.0) } else { ((ui.available_width() - gap) / 2.0).max(140.0) };
+                let psn_ready = remote::logged_in();
+                let friends_on = self.settings.module_on("friends") && self.settings.voice_online;
+                let online_n = if friends_on && self.voice.as_ref().map(|v| v.connected()).unwrap_or(false) { Some(self.v_presence.len()) } else { None };
+                let clips = self.gal_items.len();
+                let quality = format!("{} • {} FPS • {} Mbit/s", ["540p", "720p", "1080p"][self.settings.resolution], [30, 60][self.settings.fps], self.settings.bitrate as i32);
+                let friends_sub = match online_n {
+                    Some(0) => lang::tr("Niemand online"),
+                    Some(n) => format!("{n} {}", lang::tr("online")),
+                    None => lang::tr("Chat und Zuschauen"),
+                };
+                let clips_sub = if clips == 0 { lang::tr("Noch nichts aufgenommen") } else { format!("{clips} {}", lang::tr("Clips und Bilder")) };
+                let mut go: Option<(Page, usize)> = None;
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(gap, gap);
+                    if quick_card(ui, w4, ic::GLOBE, th_blue_light(), &lang::tr("Von unterwegs"), &lang::tr(if psn_ready { "Ohne VPN verbinden" } else { "Mit PSN anmelden" }), ent[6]) {
+                        go = Some((Page::Consoles, 0));
+                    }
+                    if quick_card(ui, w4, ic::USERS_THREE, GREEN, &lang::tr("Freunde"), &friends_sub, ent[6]) {
+                        go = Some((Page::Friends, 0));
+                    }
+                    if quick_card(ui, w4, ic::IMAGES, Color32::from_rgb(190, 130, 255), &lang::tr("Aufnahmen"), &clips_sub, ent[7]) {
+                        go = Some((Page::Gallery, 0));
+                    }
+                    if quick_card(ui, w4, ic::SLIDERS_HORIZONTAL, YELLOW, &lang::tr("Qualität"), &quality, ent[7]) {
+                        go = Some((Page::Settings, 1));
+                    }
+                });
+                if let Some((pg, cat)) = go {
+                    self.page = pg;
+                    self.page_since = t;
+                    if pg == Page::Settings {
+                        self.set_cat = cat;
+                    }
+                }
+                ui.add_space(12.0);
+            }
             // Kacheln
             let tw = ((ui.available_width() - 30.0) / 4.0).max(120.0);
             ui.horizontal(|ui| {
@@ -235,18 +322,95 @@ impl App {
                 cols[0].set_opacity(ent[4]);
                 cols[1].set_opacity(ent[5]);
                 // Erste Schritte
+                let mut open_clip: Option<std::path::PathBuf> = None;
+                let mut open_gallery = false;
                 egui::Frame::none().fill(th_card()).rounding(18.0).inner_margin(egui::Margin::same(20.0)).show(&mut cols[0], |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(RichText::new("Erste Schritte").size(17.0).strong());
-                    ui.add_space(6.0);
-                    check_row(ui, found > 0, "Konsole gefunden", "Konsole an oder im Ruhemodus, gleiches Netzwerk");
-                    ui.add_space(4.0);
-                    check_row(ui, have_psn, "PlayStation-Konto verbunden", "Einmalige Anmeldung beim Koppeln");
-                    ui.add_space(4.0);
-                    check_row(ui, !self.paired.is_empty(), "Konsole gekoppelt", "Code von „Gerät koppeln“ eingeben");
-                    ui.add_space(4.0);
-                    check_row(ui, pad_ok, "Controller angeschlossen", "Zum Spielen nötig (PS5, PS4, Xbox oder anderer)");
+                    if !setup_done {
+                        ui.label(RichText::new("Erste Schritte").size(17.0).strong());
+                        ui.add_space(6.0);
+                        check_row(ui, found > 0, "Konsole gefunden", "Konsole an oder im Ruhemodus, gleiches Netzwerk");
+                        ui.add_space(4.0);
+                        check_row(ui, have_psn, "PlayStation-Konto verbunden", "Einmalige Anmeldung beim Koppeln");
+                        ui.add_space(4.0);
+                        check_row(ui, !self.paired.is_empty(), "Konsole gekoppelt", "Code von „Gerät koppeln“ eingeben");
+                        ui.add_space(4.0);
+                        check_row(ui, pad_ok, "Controller angeschlossen", "Zum Spielen nötig (PS5, PS4, Xbox oder anderer)");
+                    } else {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(format!("{}  Zuletzt aufgenommen", ic::FILM_STRIP)).size(17.0).strong());
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                if ui.add(egui::Button::new("Alle").fill(th_card_hover()).rounding(10.0)).clicked() {
+                                    open_gallery = true;
+                                }
+                            });
+                        });
+                        ui.add_space(8.0);
+                        let recent: Vec<MediaItem> = self.gal_items.iter().take(4).cloned().collect();
+                        if !self.settings.module_on("gallery") {
+                            ui.label(RichText::new("Das Modul „Galerie“ ist ausgeschaltet.").color(TEXT_DIM).size(13.0));
+                        } else if recent.is_empty() {
+                            ui.label(RichText::new("Noch keine Aufnahmen. F9 nimmt auf, F8 speichert die letzten Sekunden, F12 macht ein Bild.").color(TEXT_DIM).size(13.0));
+                        } else {
+                            let gap = 8.0;
+                            let tw = (ui.available_width() - gap) / 2.0;
+                            let th = (tw * 9.0 / 16.0).round();
+                            for row in recent.chunks(2) {
+                                ui.horizontal(|ui| {
+                                    ui.spacing_mut().item_spacing.x = gap;
+                                    for m in row {
+                                        self.gallery_request_thumb(m);
+                                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(tw, th), egui::Sense::click());
+                                        let hv = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.14);
+                                        let p = ui.painter();
+                                        let rd = Rounding::same(12.0);
+                                        match self.gal_thumbs.get(&m.path) {
+                                            Some(gallery::Thumb::Ready(tex, _)) => {
+                                                let ts = tex.size_vec2();
+                                                let (ra, rt) = (rect.width() / rect.height(), ts.x / ts.y);
+                                                let uv = if rt > ra {
+                                                    let k = ra / rt;
+                                                    Rect::from_min_max(Pos2::new((1.0 - k) / 2.0, 0.0), Pos2::new((1.0 + k) / 2.0, 1.0))
+                                                } else {
+                                                    let k = rt / ra;
+                                                    Rect::from_min_max(Pos2::new(0.0, (1.0 - k) / 2.0), Pos2::new(1.0, (1.0 + k) / 2.0))
+                                                };
+                                                egui::Image::new((tex.id(), ts)).uv(uv).rounding(rd).paint_at(ui, rect);
+                                            }
+                                            _ => {
+                                                p.rect_filled(rect, rd, Color32::from_rgb(24, 30, 52));
+                                                p.text(rect.center(), Align2::CENTER_CENTER, if m.video { ic::FILM_STRIP } else { ic::IMAGES }, FontId::proportional(26.0), Color32::from_white_alpha(60));
+                                            }
+                                        }
+                                        let p = ui.painter();
+                                        p.rect_filled(rect, rd, Color32::from_black_alpha((60.0 * hv) as u8));
+                                        p.rect_stroke(rect, rd, Stroke::new(1.0, Color32::from_white_alpha((16.0 + 60.0 * hv) as u8)));
+                                        if m.video {
+                                            p.circle_filled(rect.center(), 16.0, Color32::from_black_alpha(140));
+                                            p.text(rect.center() + Vec2::new(1.0, 0.0), Align2::CENTER_CENTER, ic::PLAY, FontId::proportional(15.0), Color32::WHITE);
+                                        }
+                                        let g = p.layout_no_wrap(age_text(m.age_s), FontId::proportional(11.5), Color32::WHITE);
+                                        let br = Rect::from_min_size(rect.left_bottom() + Vec2::new(8.0, -26.0), Vec2::new(g.size().x + 12.0, 19.0));
+                                        p.rect_filled(br, Rounding::same(6.0), Color32::from_black_alpha(165));
+                                        p.galley(br.min + Vec2::new(6.0, 2.0), g, Color32::WHITE);
+                                        if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                                            open_clip = Some(m.path.clone());
+                                        }
+                                    }
+                                });
+                                ui.add_space(gap - 4.0);
+                            }
+                        }
+                    }
                 });
+                if let Some(p) = open_clip {
+                    self.page = Page::Gallery;
+                    self.page_since = t;
+                    self.open_req = Some(p);
+                } else if open_gallery {
+                    self.page = Page::Gallery;
+                    self.page_since = t;
+                }
 
                 // Schnellstart
                 egui::Frame::none().fill(th_card()).rounding(18.0).inner_margin(egui::Margin::same(20.0)).show(&mut cols[1], |ui| {

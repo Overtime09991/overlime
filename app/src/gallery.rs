@@ -74,7 +74,7 @@ impl App {
             .collect()
     }
 
-    fn gallery_poll_thumbs(&mut self, ctx: &egui::Context) {
+    pub fn gallery_poll_thumbs(&mut self, ctx: &egui::Context) {
         while let Ok(m) = self.gal_rx.try_recv() {
             self.gal_inflight = self.gal_inflight.saturating_sub(1);
             match m.img {
@@ -90,7 +90,7 @@ impl App {
         }
     }
 
-    fn gallery_request_thumb(&mut self, m: &MediaItem) {
+    pub fn gallery_request_thumb(&mut self, m: &MediaItem) {
         if self.gal_thumbs.contains_key(&m.path) || self.gal_inflight >= 3 {
             return;
         }

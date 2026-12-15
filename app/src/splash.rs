@@ -4,6 +4,7 @@ use std::f32::consts::PI;
 
 /// Neuigkeiten, die nach dem Update gezeigt werden.
 pub const NEWS: &[&str] = &[
+    "Neue Übersicht mit Schnellaktionen und Aufnahmen",
     "Steuerung an zuschauende Freunde abgeben",
     "Anmeldecode der PS5 und eigene Bitrate von unterwegs",
     "Freunde bei deinem Spiel zuschauen lassen",

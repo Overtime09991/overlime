@@ -24,7 +24,8 @@ impl App {
 
     /// Abschnitt im Pause-Menü: wer darf zuschauen?
     pub fn cast_menu(&mut self, ui: &mut egui::Ui) {
-        let ready = self.settings.module_on("friends") && self.settings.voice_online && self.voice.as_ref().map(|v| v.connected()).unwrap_or(false);
+        let demo = std::env::args().any(|a| a == "--demo-cast");
+        let ready = demo || (self.settings.module_on("friends") && self.settings.voice_online && self.voice.as_ref().map(|v| v.connected()).unwrap_or(false));
         if !ready {
             return;
         }

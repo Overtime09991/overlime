@@ -50,7 +50,7 @@ const GREEN: Color32 = Color32::from_rgb(52, 211, 153);
 const YELLOW: Color32 = Color32::from_rgb(251, 191, 36);
 const RED: Color32 = Color32::from_rgb(248, 113, 113);
 const TEXT_DIM: Color32 = Color32::from_rgb(128, 141, 170);
-const VERSION: &str = "0.58";
+const VERSION: &str = "0.59";
 
 #[derive(PartialEq, Clone, Copy)]
 enum Page {
@@ -798,6 +798,16 @@ impl App {
             self.pin_input = Some((String::new(), std::env::args().any(|a| a == "--demo-pin-wrong")));
         }
         self.pin_dialog(ctx);
+        if std::env::args().any(|a| a == "--demo-cast") && self.v_presence.is_empty() {
+            self.v_presence = vec![
+                voice::Friend { id: "OL-ANNA-AAAA".into(), name: "Anna".into(), in_room: false },
+                voice::Friend { id: "OL-BENN-BBBB".into(), name: "Ben".into(), in_room: false },
+            ];
+        }
+        if std::env::args().any(|a| a == "--demo-pause") {
+            self.stream_menu = true;
+            let _ = self.stream_overlays(ctx);
+        }
         let top = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("demo_hud")));
         let parts = ["1920x1080", "60 FPS", "Ping 11 ms", "Dek. 3.2 ms", "27.4 Mbit/s", "4 Pakete verloren", "Controller", "Ton ok", "21:45", "Akku voll", "CPU 4 % • RAM 210 MB"];
         let hud: Vec<String> = parts.iter().enumerate().filter(|(i, _)| self.settings.hud_items & (1 << i) != 0).map(|(_, p)| lang::tr(p)).collect();
