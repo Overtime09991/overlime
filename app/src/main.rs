@@ -50,7 +50,7 @@ const GREEN: Color32 = Color32::from_rgb(52, 211, 153);
 const YELLOW: Color32 = Color32::from_rgb(251, 191, 36);
 const RED: Color32 = Color32::from_rgb(248, 113, 113);
 const TEXT_DIM: Color32 = Color32::from_rgb(128, 141, 170);
-const VERSION: &str = "0.57";
+const VERSION: &str = "0.58";
 
 #[derive(PartialEq, Clone, Copy)]
 enum Page {
@@ -3898,6 +3898,10 @@ impl App {
         };
         let input = if self.settings.module_on("tuning") { tuning::apply(input, &self.settings) } else { input };
         let input = if self.stream_menu { pad::Input { buttons: 0, l2: 0, r2: 0, lx: 0, ly: 0, rx: 0, ry: 0 } } else { input };
+        // Hat ein Zuschauer die Steuerung, kommen die Tasten von ihm (ohne PS-Taste), der eigene Controller ruht
+        let guest = self.cast_host.as_ref().and_then(|h| h.control_input());
+        let ds_on = ds_on && guest.is_none();
+        let input = guest.unwrap_or(input);
         let pad_connected = self.pad.connected();
         let log_tail: String = self.log.lines().rev().take(12).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
 

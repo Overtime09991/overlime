@@ -30,12 +30,12 @@ impl App {
         }
         ui.add_space(6.0);
         ui.label(RichText::new(format!("{}  Zuschauen lassen", ic::MONITOR_PLAY)).size(14.0).strong());
-        let (viewers, error, ended) = match &self.cast_host {
+        let (viewers, error, ended, control) = match &self.cast_host {
             Some(h) => {
                 let s = h.state.lock().unwrap();
-                (s.viewers.clone(), s.error.clone(), s.ended)
+                (s.viewers.clone(), s.error.clone(), s.ended, s.control.clone())
             }
-            None => (Vec::new(), String::new(), false),
+            None => (Vec::new(), String::new(), false, None),
         };
         if !error.is_empty() {
             ui.label(RichText::new(&error).color(RED).size(12.0));
@@ -54,7 +54,9 @@ impl App {
             let watching = viewers.iter().any(|(i, _)| *i == f.id);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(if f.name.is_empty() { f.id.clone() } else { f.name.clone() }).size(13.5));
-                if watching {
+                if control.as_deref() == Some(f.id.as_str()) {
+                    ui.label(RichText::new("steuert").color(th_blue_light()).size(12.0));
+                } else if watching {
                     ui.label(RichText::new("schaut zu").color(GREEN).size(12.0));
                 } else if on {
                     ui.label(RichText::new("eingeladen").color(TEXT_DIM).size(12.0));
@@ -64,12 +66,21 @@ impl App {
                     if ui.add(egui::Button::new(RichText::new(text).color(Color32::WHITE)).fill(fill).rounding(8.0)).clicked() {
                         self.cast_set(&f.id, !on);
                     }
+                    if watching {
+                        let has = control.as_deref() == Some(f.id.as_str());
+                        let (t2, fill2) = if has { ("Steuerung nehmen", RED.gamma_multiply(0.8)) } else { ("Steuerung geben", th_card_hover()) };
+                        if ui.add(egui::Button::new(RichText::new(t2).color(Color32::WHITE)).fill(fill2).rounding(8.0)).clicked() {
+                            if let Some(h) = &self.cast_host {
+                                h.set_control(if has { None } else { Some(f.id.clone()) });
+                            }
+                        }
+                    }
                 });
             });
         }
         if self.cast_host.is_some() {
             let mb = self.cast_host.as_ref().map(|h| h.sent_bytes.load(Ordering::Relaxed) / 1_000_000).unwrap_or(0);
-            ui.label(RichText::new(format!("Gesendet: {mb} MB. Eingeladene sehen und hören dein Spiel, steuern können sie nicht.")).color(TEXT_DIM).size(11.5));
+            ui.label(RichText::new(format!("Gesendet: {mb} MB. Eingeladene sehen und hören dein Spiel. Steuern dürfen sie nur, wenn du es erlaubst (ohne PS-Taste).")).color(TEXT_DIM).size(11.5));
         }
     }
 
@@ -131,6 +142,10 @@ impl App {
             }
         }
         let mut close = ctx.input(|i| i.key_pressed(Key::Escape));
+        // Eigener Controller: wird nur gesendet, wenn der Gastgeber die Steuerung gegeben hat
+        let my_pad = self.pad.poll();
+        w.watch.set_input(&my_pad);
+        let steering = w.watch.controlled.load(Ordering::Relaxed);
         egui::CentralPanel::default().frame(egui::Frame::none().fill(Color32::BLACK)).show(ctx, |ui| {
             let full = ui.max_rect();
             if w.has_video {
@@ -145,9 +160,12 @@ impl App {
         egui::Area::new(egui::Id::new("watch_bar")).order(egui::Order::Foreground).anchor(Align2::LEFT_TOP, [14.0, 12.0]).show(ctx, |ui| {
             egui::Frame::none().fill(Color32::from_black_alpha(190)).rounding(12.0).inner_margin(egui::Margin::symmetric(14.0, 8.0)).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("{}  Du schaust bei {} zu", ic::MONITOR_PLAY, w.host_name)).size(14.0));
+                    ui.label(RichText::new(if steering { format!("{}  Du steuerst bei {}", ic::GAME_CONTROLLER, w.host_name) } else { format!("{}  Du schaust bei {} zu", ic::MONITOR_PLAY, w.host_name) }).size(14.0));
                     let mb = w.watch.recv_bytes.load(Ordering::Relaxed) / 1_000_000;
                     ui.label(RichText::new(format!("{mb} MB")).color(TEXT_DIM).size(12.0));
+                    if steering {
+                        ui.label(RichText::new("Dein Controller steuert die Konsole (ohne PS-Taste)").color(GREEN).size(12.0));
+                    }
                     if ui.add(egui::Button::new("Verlassen (Esc)").fill(RED.gamma_multiply(0.8)).rounding(8.0)).clicked() {
                         close = true;
                     }
