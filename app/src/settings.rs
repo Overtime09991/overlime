@@ -84,6 +84,8 @@ pub struct Settings {
     pub kb_mode: usize,
     pub ds_features: bool,
     pub sharp: f32,
+    /// Bildregler im Stream: Helligkeit, Kontrast, Farbe (1.0 = unverändert)
+    pub pic: [f32; 3],
     pub ui_scale: usize,
     pub news_seen: String,
     pub audio_device: String,
@@ -164,6 +166,7 @@ impl Default for Settings {
             kb_mode: 0,
             ds_features: true,
             sharp: 0.55,
+            pic: [1.0; 3],
             ui_scale: 0,
             news_seen: String::new(),
             audio_device: String::new(),
@@ -239,6 +242,9 @@ impl Settings {
                 "hud_items" => s.hud_items = v.trim().parse().unwrap_or(0x0FFu32) & 0x7FF,
                 "hud_pos" => s.hud_pos = v.trim().parse().unwrap_or(0usize).min(3),
                 "hud_size" => s.hud_size = v.trim().parse().unwrap_or(1usize).min(2),
+                "pic_light" => s.pic[0] = v.trim().parse().unwrap_or(1.0f32).clamp(0.6, 1.8),
+                "pic_contrast" => s.pic[1] = v.trim().parse().unwrap_or(1.0f32).clamp(0.7, 1.3),
+                "pic_color" => s.pic[2] = v.trim().parse().unwrap_or(1.0f32).clamp(0.0, 1.6),
                 "hud_box" => s.hud_box = v.trim() == "true",
                 "tour_done" => s.tour_done = v.trim() == "true",
                 "intro" => s.intro = v.trim() != "false",
@@ -326,6 +332,7 @@ impl Settings {
         text.push_str(&format!("kb_mode={}\n", self.kb_mode));
         text.push_str(&format!("ds_features={}\n", self.ds_features));
         text.push_str(&format!("sharp={}\n", self.sharp));
+        text.push_str(&format!("pic_light={}\npic_contrast={}\npic_color={}\n", self.pic[0], self.pic[1], self.pic[2]));
         text.push_str(&format!("ui_scale={}\nnews_seen={}\n", self.ui_scale, self.news_seen));
         for (i, k) in self.keys.iter().enumerate() {
             text.push_str(&format!("key_{i}={k}\n"));

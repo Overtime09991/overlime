@@ -15,6 +15,8 @@ pub struct FrameData {
     pub nv12: Vec<u8>,
     pub dirty: bool,
     pub sharp: f32,
+    /// Bildregler: Helligkeit (Gamma), Kontrast, Farbe; 1.0 = unverändert
+    pub adj: [f32; 3],
     pub nearest: bool,
     /// Zwischenbilder berechnen (experimentell)
     pub interp: bool,
@@ -62,6 +64,7 @@ uniform vec2 u_out;
 uniform float u_sharp;
 uniform vec2 u_src;
 uniform float u_cubic;
+uniform vec3 u_adj;
 in vec2 v_uv;
 out vec4 o_color;
 
@@ -161,6 +164,11 @@ void main() {
         vec3 w = amp * peak;
         e = clamp(((b + l + r + h) * w + e) / (1.0 + 4.0 * w), 0.0, 1.0);
     }
+    // Bildregler: Helligkeit hebt vor allem dunkle Stellen an, Schwarz und Weiß bleiben erhalten
+    e = pow(e, vec3(1.0 / u_adj.x));
+    e = (e - 0.5) * u_adj.y + 0.5;
+    float grey = dot(e, vec3(0.2126, 0.7152, 0.0722));
+    e = clamp(mix(vec3(grey), e, u_adj.z), 0.0, 1.0);
     o_color = vec4(e, 1.0);
 }
 "#;
@@ -270,7 +278,7 @@ void main() {
 impl VideoGpu {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
-            frame: Mutex::new(FrameData { w: 0, h: 0, nv12: Vec::new(), dirty: false, sharp: 0.0, nearest: false, interp: false, force_t: None }),
+            frame: Mutex::new(FrameData { w: 0, h: 0, nv12: Vec::new(), dirty: false, sharp: 0.0, adj: [1.0; 3], nearest: false, interp: false, force_t: None }),
             gl: Mutex::new(None),
             failed: AtomicBool::new(false),
             error: Mutex::new(String::new()),
@@ -461,6 +469,7 @@ impl VideoGpu {
                 gl.uniform_1_f32(gl.get_uniform_location(s.prog_rgb, "u_sharp").as_ref(), sharp);
                 gl.uniform_2_f32(gl.get_uniform_location(s.prog_rgb, "u_src").as_ref(), f.w as f32, f.h as f32);
                 gl.uniform_1_f32(gl.get_uniform_location(s.prog_rgb, "u_cubic").as_ref(), if cubic { 1.0 } else { 0.0 });
+                gl.uniform_3_f32(gl.get_uniform_location(s.prog_rgb, "u_adj").as_ref(), f.adj[0], f.adj[1], f.adj[2]);
             } else {
                 gl.use_program(Some(s.prog));
                 gl.active_texture(glow::TEXTURE0);
@@ -473,6 +482,7 @@ impl VideoGpu {
                 gl.uniform_1_f32(gl.get_uniform_location(s.prog, "u_sharp").as_ref(), sharp);
                 gl.uniform_2_f32(gl.get_uniform_location(s.prog, "u_src").as_ref(), f.w as f32, f.h as f32);
                 gl.uniform_1_f32(gl.get_uniform_location(s.prog, "u_cubic").as_ref(), if cubic { 1.0 } else { 0.0 });
+                gl.uniform_3_f32(gl.get_uniform_location(s.prog, "u_adj").as_ref(), f.adj[0], f.adj[1], f.adj[2]);
             }
             gl.draw_arrays(glow::TRIANGLES, 0, 3);
             gl.active_texture(glow::TEXTURE0);

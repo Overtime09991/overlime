@@ -240,7 +240,7 @@ impl App {
         egui::Area::new(egui::Id::new("v_invites")).order(egui::Order::Tooltip).anchor(Align2::CENTER_TOP, [0.0, 54.0]).show(ctx, |ui| {
             for (i, inv) in self.v_invites.iter().enumerate() {
                 let pulse = (((now * 3.0).sin() * 0.5 + 0.5) as f32) * 0.5 + 0.5;
-                egui::Frame::none().fill(th_card()).rounding(16.0).stroke(Stroke::new(1.5, GREEN.gamma_multiply(0.5 + 0.4 * pulse))).inner_margin(egui::Margin::symmetric(18.0, 14.0)).show(ui, |ui| {
+                egui::Frame::none().fill(th_card()).rounding(8.0).stroke(Stroke::new(1.5, GREEN.gamma_multiply(0.5 + 0.4 * pulse))).inner_margin(egui::Margin::symmetric(18.0, 14.0)).show(ui, |ui| {
                     ui.horizontal(|ui| {
                         let (r, _) = ui.allocate_exact_size(Vec2::splat(46.0), egui::Sense::hover());
                         avatar(ui.painter(), r.center(), 19.0, &inv.name, name_color(&inv.from), Some(pulse));
@@ -249,10 +249,10 @@ impl App {
                             ui.label(RichText::new(format!("{}  •  {} {}", lang::tr(if inv.cast { "Spiel ansehen" } else { "Sprachraum beitreten" }), ic::KEYBOARD, "Y = Annehmen, N = Ablehnen")).color(TEXT_DIM).size(12.0));
                         });
                         ui.add_space(16.0);
-                        if ui.add(egui::Button::new(RichText::new(format!("{}  Annehmen", ic::PHONE_CALL)).color(Color32::WHITE).size(14.0)).fill(GREEN.gamma_multiply(0.85)).rounding(12.0).min_size(Vec2::new(120.0, 38.0))).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(format!("{}  Annehmen", ic::PHONE_CALL)).color(Color32::WHITE).size(14.0)).fill(GREEN.gamma_multiply(0.85)).rounding(8.0).min_size(Vec2::new(120.0, 38.0))).clicked() {
                             accept = Some(i);
                         }
-                        if ui.add(egui::Button::new(RichText::new(format!("{}  Ablehnen", ic::PHONE_X)).color(Color32::WHITE).size(14.0)).fill(RED.gamma_multiply(0.8)).rounding(12.0).min_size(Vec2::new(120.0, 38.0))).clicked() {
+                        if ui.add(egui::Button::new(RichText::new(format!("{}  Ablehnen", ic::PHONE_X)).color(Color32::WHITE).size(14.0)).fill(RED.gamma_multiply(0.8)).rounding(8.0).min_size(Vec2::new(120.0, 38.0))).clicked() {
                             decline = Some(i);
                         }
                     });
@@ -284,7 +284,7 @@ impl App {
             let talk = if me { v.talking() && v.mic_level() > 0.01 } else { speaking.contains(&m.idx) };
             let g = p.layout_no_wrap(m.name.clone(), FontId::proportional(13.0), Color32::WHITE);
             let r = Rect::from_min_size(Pos2::new(sc.right() - 24.0 - g.size().x - 44.0, y), Vec2::new(g.size().x + 44.0, 28.0));
-            p.rect_filled(r, Rounding::same(14.0), Color32::from_black_alpha(if talk { 190 } else { 120 }));
+            p.rect_filled(r, Rounding::same(8.0), Color32::from_black_alpha(if talk { 190 } else { 120 }));
             p.circle_filled(Pos2::new(r.left() + 14.0, r.center().y), 5.0, if talk { GREEN } else { Color32::from_white_alpha(70) });
             p.galley(Pos2::new(r.left() + 26.0, r.center().y - g.size().y / 2.0), g, Color32::WHITE);
             y += 32.0;
@@ -299,7 +299,7 @@ impl App {
                 ui.add_space(8.0);
                 ui.label(RichText::new("Das Modul „Freunde & Sprache“ ist ausgeschaltet").size(20.0));
                 ui.add_space(10.0);
-                if ui.add(egui::Button::new("Einschalten").fill(th_blue()).rounding(10.0).min_size(Vec2::new(160.0, 38.0))).clicked() {
+                if ui.add(egui::Button::new("Einschalten").fill(th_blue()).rounding(8.0).min_size(Vec2::new(160.0, 38.0))).clicked() {
                     self.settings.set_module("friends", true);
                 }
             });
@@ -308,7 +308,7 @@ impl App {
         if !self.settings.voice_online {
             ui.label(RichText::new("Freunde & Sprache").size(28.0));
             ui.add_space(8.0);
-            egui::Frame::none().fill(th_card()).rounding(16.0).inner_margin(egui::Margin::same(20.0)).show(ui, |ui| {
+            crate::theme::panel().inner_margin(egui::Margin::same(20.0)).show(ui, |ui| {
                 ui.set_max_width(620.0);
                 ui.label(RichText::new(ic::USERS_THREE).size(40.0).color(th_blue_light()));
                 ui.add_space(6.0);
@@ -359,7 +359,7 @@ impl App {
                 // ---------------- links: Code, Freunde
                 ui.vertical(|ui| {
                     ui.set_width(left_w);
-                    egui::Frame::none().fill(th_card()).rounding(16.0).inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
+                    crate::theme::panel().inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
                         ui.set_width(left_w - 32.0);
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("DEIN CODE").size(11.5).color(th_blue_light()));
@@ -370,7 +370,7 @@ impl App {
                         });
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(if my_id.is_empty() { "…".to_string() } else { my_id.clone() }).monospace().size(28.0).color(Color32::WHITE));
-                            if !my_id.is_empty() && ui.add(egui::Button::new(format!("{}  Kopieren", ic::COPY)).fill(th_card_hover()).rounding(10.0)).clicked() {
+                            if !my_id.is_empty() && ui.add(egui::Button::new(format!("{}  Kopieren", ic::COPY)).fill(th_card_hover()).rounding(8.0)).clicked() {
                                 ui.ctx().copy_text(my_id.clone());
                                 self.toasts.push(("Code kopiert. Schick ihn deinen Freunden.".to_string(), 2, self.now));
                             }
@@ -380,7 +380,7 @@ impl App {
                         ui.horizontal(|ui| {
                             ui.label("Dein Name");
                             ui.add(egui::TextEdit::singleline(&mut self.settings.voice_name).desired_width(170.0).char_limit(24));
-                            if ui.add(egui::Button::new("Übernehmen").fill(th_card_hover()).rounding(10.0)).clicked() {
+                            if ui.add(egui::Button::new("Übernehmen").fill(th_card_hover()).rounding(8.0)).clicked() {
                                 apply_name = true;
                             }
                         });
@@ -388,12 +388,12 @@ impl App {
                         ui.checkbox(&mut self.settings.voice_online, "Online sein (Freunde sehen mich)");
                     });
                     ui.add_space(12.0);
-                    egui::Frame::none().fill(th_card()).rounding(16.0).inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
+                    crate::theme::panel().inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
                         ui.set_width(left_w - 32.0);
                         ui.label(RichText::new("Freund hinzufügen").size(15.0).strong());
                         ui.horizontal(|ui| {
                             ui.add(egui::TextEdit::singleline(&mut self.v_add).hint_text("Code, zum Beispiel OL-ABCD-EFGH").desired_width(240.0).char_limit(14));
-                            if ui.add(egui::Button::new(RichText::new("Hinzufügen").color(Color32::WHITE)).fill(th_blue()).rounding(10.0)).clicked() {
+                            if ui.add(egui::Button::new(RichText::new("Hinzufügen").color(Color32::WHITE)).fill(th_blue()).rounding(8.0)).clicked() {
                                 let id = self.v_add.trim().to_uppercase();
                                 if !voice::valid_id(&id) {
                                     self.v_add_msg = "Das ist kein gültiger Code.".into();
@@ -421,7 +421,7 @@ impl App {
                     for (id, name) in &saved {
                         let online = pres.iter().find(|f| f.id == *id);
                         let is_blocked = blocked.contains(id);
-                        egui::Frame::none().fill(Color32::from_rgba_unmultiplied(255, 255, 255, 8)).rounding(12.0).inner_margin(egui::Margin::symmetric(12.0, 8.0)).show(ui, |ui| {
+                        egui::Frame::none().fill(th_bg()).rounding(8.0).inner_margin(egui::Margin::symmetric(12.0, 8.0)).show(ui, |ui| {
                             ui.set_width(left_w - 24.0);
                             ui.horizontal(|ui| {
                                 let (r, _) = ui.allocate_exact_size(Vec2::splat(38.0), egui::Sense::hover());
@@ -469,7 +469,7 @@ impl App {
                         ui.add_space(12.0);
                     }
                     let in_room = self.v_room.is_some();
-                    egui::Frame::none().fill(th_card()).rounding(16.0).stroke(Stroke::new(1.0, if in_room { GREEN.gamma_multiply(0.5) } else { Color32::from_white_alpha(14) })).inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
+                    egui::Frame::none().fill(th_card()).rounding(8.0).stroke(Stroke::new(1.0, if in_room { GREEN.gamma_multiply(0.5) } else { Color32::from_white_alpha(14) })).inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
                         ui.set_width(rw - 32.0);
                         ui.label(RichText::new(format!("{}  Sprachraum", ic::MICROPHONE)).size(15.0).strong());
                         if !in_room {
@@ -504,7 +504,7 @@ impl App {
                             let talking = v.talking();
                             if self.settings.chat_ptt {
                                 ui.label(RichText::new(format!("{} Taste B gedrückt halten zum Sprechen", ic::KEYBOARD)).color(if talking { GREEN } else { TEXT_DIM }).size(12.5));
-                            } else if ui.add(egui::Button::new(RichText::new(if self.v_muted { format!("{}  Stumm (B)", ic::MICROPHONE_SLASH) } else { format!("{}  Mikrofon an (B)", ic::MICROPHONE) }).color(Color32::WHITE)).fill(if self.v_muted { RED.gamma_multiply(0.7) } else { th_card_hover() }).rounding(10.0).min_size(Vec2::new(rw - 32.0, 38.0))).clicked() {
+                            } else if ui.add(egui::Button::new(RichText::new(if self.v_muted { format!("{}  Stumm (B)", ic::MICROPHONE_SLASH) } else { format!("{}  Mikrofon an (B)", ic::MICROPHONE) }).color(Color32::WHITE)).fill(if self.v_muted { RED.gamma_multiply(0.7) } else { th_card_hover() }).rounding(8.0).min_size(Vec2::new(rw - 32.0, 38.0))).clicked() {
                                 self.v_muted = !self.v_muted;
                             }
                             let (rb, _) = ui.allocate_exact_size(Vec2::new(rw - 32.0, 8.0), egui::Sense::hover());
@@ -521,13 +521,13 @@ impl App {
                                 ui.add(egui::Slider::new(&mut self.settings.chat_vol, 0.0..=2.0).custom_formatter(|x, _| format!("{} %", (x * 100.0).round() as i32)));
                             });
                             ui.add_space(8.0);
-                            if ui.add(egui::Button::new(RichText::new("Raum verlassen").color(Color32::WHITE)).fill(RED.gamma_multiply(0.8)).rounding(10.0).min_size(Vec2::new(rw - 32.0, 38.0))).clicked() {
+                            if ui.add(egui::Button::new(RichText::new("Raum verlassen").color(Color32::WHITE)).fill(RED.gamma_multiply(0.8)).rounding(8.0).min_size(Vec2::new(rw - 32.0, 38.0))).clicked() {
                                 leave = true;
                             }
                         }
                     });
                     ui.add_space(12.0);
-                    egui::Frame::none().fill(th_card()).rounding(16.0).inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
+                    crate::theme::panel().inner_margin(egui::Margin::same(16.0)).show(ui, |ui| {
                         ui.set_width(rw - 32.0);
                         ui.label(RichText::new("Einstellungen").size(14.0).strong());
                         ui.add_space(4.0);

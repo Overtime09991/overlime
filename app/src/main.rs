@@ -50,7 +50,7 @@ const GREEN: Color32 = Color32::from_rgb(52, 211, 153);
 const YELLOW: Color32 = Color32::from_rgb(251, 191, 36);
 const RED: Color32 = Color32::from_rgb(248, 113, 113);
 const TEXT_DIM: Color32 = Color32::from_rgb(128, 141, 170);
-const VERSION: &str = "0.59";
+const VERSION: &str = "0.60";
 
 #[derive(PartialEq, Clone, Copy)]
 enum Page {
@@ -1436,12 +1436,23 @@ fn setup_style(ctx: &egui::Context) {
     let mut v = egui::Visuals::dark();
     v.panel_fill = th_bg();
     v.window_fill = th_card();
-    v.override_text_color = Some(Color32::from_rgb(236, 241, 255));
+    v.window_stroke = crate::theme::line();
+    v.override_text_color = Some(Color32::from_rgb(232, 234, 240));
+    v.extreme_bg_color = th_bg();
+    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.rounding = Rounding::same(8.0);
+        w.expansion = 0.0;
+    }
+    v.widgets.noninteractive.bg_stroke = crate::theme::line();
     v.widgets.inactive.bg_fill = th_card_hover();
+    v.widgets.inactive.weak_bg_fill = th_card_hover();
+    v.widgets.inactive.bg_stroke = crate::theme::line();
     v.widgets.hovered.bg_fill = th_card_hover();
-    v.widgets.hovered.expansion = 1.5;
-    v.widgets.hovered.bg_stroke = Stroke::new(1.2, th_blue_light().gamma_multiply(0.6));
-    v.widgets.active.expansion = -0.5;
+    v.widgets.hovered.weak_bg_fill = th_card_hover();
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_white_alpha(36));
+    v.widgets.inactive.rounding = Rounding::same(4.0);
+    v.widgets.hovered.rounding = Rounding::same(4.0);
+    v.widgets.active.rounding = Rounding::same(4.0);
     v.selection.bg_fill = th_blue();
     ctx.set_visuals(v);
     let mut s = (*ctx.style()).clone();
@@ -1678,7 +1689,7 @@ fn fade(t: f64, since: f64, dur: f64) -> f32 {
 fn big_button(text: &str, fill: Color32) -> egui::Button<'static> {
     egui::Button::new(RichText::new(text.to_string()).size(16.0).strong())
         .fill(fill)
-        .rounding(12.0)
+        .rounding(8.0)
         .min_size(Vec2::new(160.0, 46.0))
 }
 
@@ -1687,8 +1698,6 @@ pub fn paint_console(p: &egui::Painter, c: Pos2, k: f32, ps5: bool, on: bool, t:
     let pt = |dx: f32, dy: f32| Pos2::new(c.x + dx * k, c.y + dy * k);
     let pulse = if on { 0.5 + 0.5 * (t * 2.0).sin() as f32 } else { 0.0 };
     let glow = if on { th_blue() } else { Color32::from_rgb(60, 70, 100) };
-    p.circle_filled(c, (60.0 + 3.0 * pulse + 3.0 * hover) * k, glow.gamma_multiply(0.10 + 0.06 * pulse));
-    p.circle_filled(c, 44.0 * k, glow.gamma_multiply(0.12));
     let led = if on { th_blue_light().gamma_multiply(0.65 + 0.35 * pulse) } else { Color32::from_rgb(90, 98, 120) };
 
     if ps5 {
@@ -1715,7 +1724,7 @@ fn draw_console(ui: &mut egui::Ui, ps5: bool, on: bool, t: f64, hover: f32) {
 fn skeleton_card(ui: &mut egui::Ui, t: f64, phase: f32) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 130.0), egui::Sense::hover());
     let p = ui.painter_at(rect);
-    p.rect_filled(rect, Rounding::same(18.0), th_card());
+    p.rect_filled(rect, Rounding::same(10.0), th_card());
     let block = |x: f32, y: f32, w: f32, h: f32, r: f32| {
         p.rect_filled(Rect::from_min_size(rect.min + Vec2::new(x, y), Vec2::new(w, h)), Rounding::same(r), Color32::from_white_alpha(12));
     };
@@ -1728,7 +1737,7 @@ fn skeleton_card(ui: &mut egui::Ui, t: f64, phase: f32) {
     let x = ((t as f32 * 0.55 + phase) % 1.6 - 0.3) * rect.width();
     let shine = Rect::from_min_max(Pos2::new((rect.min.x + x).max(rect.min.x), rect.min.y), Pos2::new((rect.min.x + x + 140.0).min(rect.max.x), rect.max.y));
     if shine.width() > 1.0 {
-        p.rect_filled(shine, Rounding::same(18.0), Color32::from_white_alpha(7));
+        p.rect_filled(shine, Rounding::same(10.0), Color32::from_white_alpha(7));
     }
 }
 
@@ -1738,8 +1747,8 @@ fn top_chip(ui: &mut egui::Ui, icon: &str, text: &str, color: Color32) {
     let g_text = ui.painter().layout_no_wrap(text.to_string(), FontId::proportional(12.5), Color32::from_rgb(220, 228, 245));
     let size = Vec2::new(g_icon.size().x + g_text.size().x + 32.0, 28.0);
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-    ui.painter().rect_filled(rect, Rounding::same(14.0), color.gamma_multiply(0.13));
-    ui.painter().rect_stroke(rect, Rounding::same(14.0), Stroke::new(1.0, color.gamma_multiply(0.35)));
+    ui.painter().rect_filled(rect, Rounding::same(8.0), color.gamma_multiply(0.13));
+    ui.painter().rect_stroke(rect, Rounding::same(8.0), Stroke::new(1.0, color.gamma_multiply(0.35)));
     let cy = rect.center().y;
     ui.painter().galley(Pos2::new(rect.min.x + 11.0, cy - g_icon.size().y / 2.0), g_icon.clone(), color);
     ui.painter().galley(Pos2::new(rect.min.x + 11.0 + g_icon.size().x + 6.0, cy - g_text.size().y / 2.0), g_text, Color32::WHITE);
@@ -1820,21 +1829,37 @@ fn paint_hud_scaled(painter: &egui::Painter, full: Rect, hud: String, st: &Setti
 
 /// Große Kachel mit Symbol und Beschriftung (für das Pause-Menü).
 fn tile(ui: &mut egui::Ui, icon: &str, label: &str, w: f32, active: bool) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 78.0), egui::Sense::click());
-    let h = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
-    let base = if active { RED.gamma_multiply(0.45) } else { th_card_hover() };
-    let fill = base.lerp_to_gamma(th_blue().gamma_multiply(0.7), h);
-    ui.painter().rect_filled(rect, Rounding::same(14.0), fill);
-    ui.painter().rect_stroke(rect, Rounding::same(14.0), Stroke::new(1.0, th_blue_light().gamma_multiply(0.35 * h)));
-    let lift = -2.0 * h;
-    ui.painter().text(rect.center() + Vec2::new(0.0, -10.0 + lift), Align2::CENTER_CENTER, icon, FontId::proportional(24.0), if active { RED } else { Color32::WHITE });
-    ui.painter().text(rect.center() + Vec2::new(0.0, 20.0 + lift), Align2::CENTER_CENTER, label, FontId::proportional(12.5), Color32::from_gray(190).lerp_to_gamma(Color32::WHITE, h));
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 68.0), egui::Sense::click());
+    let h = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.1);
+    let base = if active { RED.gamma_multiply(0.22) } else { th_card() };
+    let fill = if active { base } else { base.lerp_to_gamma(th_card_hover(), h) };
+    let border = if active { Stroke::new(1.0, RED.gamma_multiply(0.7)) } else { Stroke::new(1.0, th_card_hover().lerp_to_gamma(TEXT_DIM, 0.6 * h)) };
+    ui.painter().rect(rect, Rounding::same(8.0), fill, border);
+    ui.painter().text(rect.center() + Vec2::new(0.0, -9.0), Align2::CENTER_CENTER, icon, FontId::proportional(21.0), if active { RED } else { Color32::WHITE });
+    ui.painter().text(rect.center() + Vec2::new(0.0, 18.0), Align2::CENTER_CENTER, label, FontId::proportional(12.0), Color32::from_gray(170).lerp_to_gamma(Color32::WHITE, h));
     resp.clicked()
+}
+
+/// Regler für Helligkeit, Kontrast und Farbe des Spielbilds (wirken sofort).
+fn picture_ui(ui: &mut egui::Ui, st: &mut Settings) {
+    ui.scope(|ui| {
+        ui.spacing_mut().slider_width = 200.0;
+        egui::Grid::new(ui.id().with("pic")).num_columns(2).spacing(Vec2::new(12.0, 6.0)).show(ui, |ui| {
+            for (i, (name, lo, hi)) in [("Helligkeit", 0.6, 1.8), ("Kontrast", 0.7, 1.3), ("Farbe", 0.0, 1.6)].into_iter().enumerate() {
+                ui.label(RichText::new(name).size(12.5).color(TEXT_DIM));
+                ui.add(egui::Slider::new(&mut st.pic[i], lo..=hi).custom_formatter(|v, _| format!("{} %", (v * 100.0).round() as i32)));
+                ui.end_row();
+            }
+        });
+        if st.pic != [1.0; 3] && ui.add(egui::Button::new(RichText::new("Zurücksetzen").size(12.5))).clicked() {
+            st.pic = [1.0; 3];
+        }
+    });
 }
 
 /// Abgesetzter Bereich mit Überschrift.
 fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
-    egui::Frame::none().fill(Color32::from_white_alpha(9)).rounding(14.0).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+    egui::Frame::none().fill(th_bg()).rounding(8.0).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.label(RichText::new(title).strong().size(13.5));
         ui.add_space(4.0);
@@ -1844,7 +1869,7 @@ fn card(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
 
 /// Kleine Anzeige (Wert mit Farbe).
 fn stat_chip(ui: &mut egui::Ui, text: &str, col: Color32) {
-    egui::Frame::none().fill(col.gamma_multiply(0.18)).rounding(10.0).stroke(Stroke::new(1.0, col.gamma_multiply(0.45))).inner_margin(egui::Margin::symmetric(9.0, 3.0)).show(ui, |ui| {
+    egui::Frame::none().fill(col.gamma_multiply(0.18)).rounding(8.0).stroke(Stroke::new(1.0, col.gamma_multiply(0.45))).inner_margin(egui::Margin::symmetric(9.0, 3.0)).show(ui, |ui| {
         ui.label(RichText::new(text).size(12.0).color(col));
     });
 }
@@ -1853,7 +1878,7 @@ fn stat_chip(ui: &mut egui::Ui, text: &str, col: Color32) {
 fn sparkline(ui: &mut egui::Ui, data: &[f32], color: Color32, min_top: f32, unit: &str) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 54.0), egui::Sense::hover());
     let p = ui.painter_at(rect);
-    p.rect_filled(rect, Rounding::same(10.0), Color32::from_white_alpha(10));
+    p.rect_filled(rect, Rounding::same(10.0), th_bg());
     if data.len() < 2 {
         p.text(rect.center(), Align2::CENTER_CENTER, "Sammelt Messwerte …", FontId::proportional(12.0), TEXT_DIM);
         return;
@@ -1906,7 +1931,7 @@ fn segmented(ui: &mut egui::Ui, value: &mut usize, labels: &[&str]) {
     }
     let (rect, _) = ui.allocate_exact_size(Vec2::new(total, 40.0), egui::Sense::hover());
     let id = ui.id().with(("seg", labels.join("|")));
-    painter.rect_filled(rect, Rounding::same(10.0), Color32::from_rgba_unmultiplied(255, 255, 255, 9));
+    painter.rect_filled(rect, Rounding::same(10.0), th_bg());
     let mut x = rect.left() + 3.0;
     let mut rects = Vec::with_capacity(widths.len());
     for w in &widths {
@@ -1948,7 +1973,7 @@ fn chip_toggle(ui: &mut egui::Ui, name: &str, on: bool) -> bool {
     let id = resp.id;
     let a_on = ctx.animate_bool_with_time(id.with("on"), on, 0.16);
     let hv = ctx.animate_bool_with_time(id.with("hv"), resp.hovered(), 0.12);
-    let base = Color32::from_rgba_unmultiplied(255, 255, 255, 10);
+    let base = th_card_hover();
     painter.rect_filled(rect, Rounding::same(10.0), base.lerp_to_gamma(th_blue(), a_on));
     if hv > 0.01 {
         painter.rect_filled(rect, Rounding::same(10.0), Color32::from_white_alpha((12.0 * hv) as u8));
@@ -1968,7 +1993,7 @@ fn fancy_switch(ui: &mut egui::Ui, value: &mut bool, title: &str, desc: &str, ba
     let width = ui.available_width();
     let id = ui.id().with(("fsw", title));
     let a_on = ctx.animate_bool_with_time(id.with("on"), *value, 0.18);
-    let frame = egui::Frame::none().fill(Color32::from_rgba_unmultiplied(255, 255, 255, 8)).rounding(12.0).inner_margin(egui::Margin::symmetric(16.0, 12.0));
+    let frame = egui::Frame::none().fill(th_bg()).rounding(8.0).inner_margin(egui::Margin::symmetric(16.0, 12.0));
     let inner = frame.show(ui, |ui| {
         ui.set_width(width - 32.0);
         ui.horizontal(|ui| {
@@ -1996,7 +2021,7 @@ fn fancy_switch(ui: &mut egui::Ui, value: &mut bool, title: &str, desc: &str, ba
     let resp = ui.interact(inner.response.rect, id, egui::Sense::click());
     let hv = ctx.animate_bool_with_time(id.with("hv"), resp.hovered(), 0.12);
     if hv > 0.01 {
-        ui.painter().rect_filled(inner.response.rect, Rounding::same(12.0), Color32::from_white_alpha((8.0 * hv) as u8));
+        ui.painter().rect_filled(inner.response.rect, Rounding::same(8.0), Color32::from_white_alpha((8.0 * hv) as u8));
     }
     if resp.clicked() {
         *value = !*value;
@@ -2086,7 +2111,7 @@ fn section(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
         }
         SET_DRAWN.with(|d| d.set(d.get() + 1));
     }
-    egui::Frame::none().fill(th_card()).rounding(16.0).inner_margin(egui::Margin::same(18.0)).show(ui, |ui| {
+    crate::theme::panel().inner_margin(egui::Margin::same(18.0)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.label(RichText::new(title).size(17.0).strong());
         ui.add_space(4.0);
@@ -2108,7 +2133,7 @@ fn nav_item(ui: &mut egui::Ui, icon: &str, text: &str, selected: bool, badge: Op
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), egui::Sense::click());
     let h = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
     if !selected && h > 0.01 {
-        ui.painter().rect_filled(rect, Rounding::same(12.0), th_card_hover().gamma_multiply(0.45 * h));
+        ui.painter().rect_filled(rect, Rounding::same(8.0), th_card_hover().gamma_multiply(0.45 * h));
     }
     let col = if selected { Color32::WHITE } else { TEXT_DIM.lerp_to_gamma(Color32::WHITE, h) };
     let ic_col = if selected { th_blue_light() } else { col };
@@ -2139,7 +2164,7 @@ impl App {
                 if self.searching {
                     ui.spinner();
                     ui.label(RichText::new("Suche …").color(TEXT_DIM));
-                } else if ui.add(egui::Button::new(format!("{} Neu suchen", ic::ARROWS_CLOCKWISE)).fill(th_card()).rounding(10.0)).clicked() {
+                } else if ui.add(egui::Button::new(format!("{} Neu suchen", ic::ARROWS_CLOCKWISE)).fill(th_card()).rounding(8.0)).clicked() {
                     self.search();
                 }
             });
@@ -2148,7 +2173,7 @@ impl App {
         ui.add_space(10.0);
 
         if let Some(e) = self.start_error.clone() {
-            egui::Frame::none().fill(RED.gamma_multiply(0.15)).rounding(12.0).inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
+            egui::Frame::none().fill(RED.gamma_multiply(0.15)).rounding(8.0).inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new("Verbindung fehlgeschlagen").strong().color(RED));
                 ui.label(RichText::new(e).color(TEXT_DIM));
@@ -2165,7 +2190,7 @@ impl App {
                 }
             }
             if list.is_empty() {
-                egui::Frame::none().fill(th_card()).rounding(18.0).inner_margin(egui::Margin::same(34.0)).show(ui, |ui| {
+                crate::theme::panel().inner_margin(egui::Margin::same(34.0)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.vertical_centered(|ui| {
                         if self.searching {
@@ -2242,8 +2267,8 @@ impl App {
                     let hv = inner.inner;
                     let rect = inner.response.rect;
                     let fill = th_card().lerp_to_gamma(th_card_hover(), hv);
-                    let stroke = Stroke::new(1.5, th_blue().gamma_multiply(0.7 * hv));
-                    ui.painter().set(bg, RectShape::new(rect, Rounding::same(18.0), fill, stroke));
+                    let stroke = Stroke::new(1.0, th_card_hover().lerp_to_gamma(TEXT_DIM, 0.6 * hv));
+                    ui.painter().set(bg, RectShape::new(rect, Rounding::same(10.0), fill, stroke));
                 });
                 ui.add_space(4.0);
             }
@@ -2259,7 +2284,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.label(RichText::new("Einstellungen").size(26.0).strong());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let b = egui::Button::new(RichText::new(format!("{} Maximale Qualität", ic::LIGHTNING)).strong()).fill(th_blue()).rounding(10.0);
+                let b = egui::Button::new(RichText::new(format!("{} Maximale Qualität", ic::LIGHTNING)).strong()).fill(th_blue()).rounding(8.0);
                 if ui.add(b).clicked() {
                     self.settings.max_quality();
                 }
@@ -2268,7 +2293,7 @@ impl App {
         ui.label(RichText::new("Wird automatisch gespeichert.").color(TEXT_DIM).size(13.0));
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            egui::Frame::none().fill(th_card()).rounding(10.0).inner_margin(egui::Margin::symmetric(10.0, 4.0)).show(ui, |ui| {
+            egui::Frame::none().fill(th_card()).rounding(8.0).inner_margin(egui::Margin::symmetric(10.0, 4.0)).show(ui, |ui| {
                 ui.label(RichText::new(ic::MAGNIFYING_GLASS).color(TEXT_DIM));
                 ui.add(egui::TextEdit::singleline(&mut self.set_q).frame(false).hint_text("Einstellung suchen …").desired_width(220.0));
                 if !self.set_q.is_empty() && ui.add(egui::Button::new("x").frame(false)).clicked() {
@@ -2284,7 +2309,7 @@ impl App {
                 let sel = !searching && self.set_cat == i;
                 let b = egui::Button::new(RichText::new(*c).size(13.5).color(if sel { Color32::WHITE } else { TEXT_DIM }))
                     .fill(if sel { th_blue() } else { th_card() })
-                    .rounding(16.0)
+                    .rounding(8.0)
                     .min_size(Vec2::new(0.0, 30.0));
                 if ui.add(b).clicked() {
                     self.set_cat = i;
@@ -2310,7 +2335,7 @@ impl App {
                 });
                 if let Some(rel) = self.update.clone() {
                     ui.add_space(4.0);
-                    egui::Frame::none().fill(th_blue().gamma_multiply(0.18)).rounding(12.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5))).inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
+                    egui::Frame::none().fill(th_blue().gamma_multiply(0.18)).rounding(8.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5))).inner_margin(egui::Margin::same(14.0)).show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.label(RichText::new(format!("Version {} ist verfügbar", rel.version)).size(16.0).strong());
                         let hl = update::highlights(&rel.notes);
@@ -2349,7 +2374,7 @@ impl App {
                     if self.update_checking {
                         ui.spinner();
                         ui.label(RichText::new("Suche …").color(TEXT_DIM));
-                    } else if ui.add(egui::Button::new(format!("{} Nach Updates suchen", ic::ARROWS_CLOCKWISE)).fill(th_card_hover()).rounding(10.0)).clicked() {
+                    } else if ui.add(egui::Button::new(format!("{} Nach Updates suchen", ic::ARROWS_CLOCKWISE)).fill(th_card_hover()).rounding(8.0)).clicked() {
                         self.check_click = true;
                     }
                     if !self.update_msg.is_empty() {
@@ -2400,7 +2425,7 @@ impl App {
                     ui.label(RichText::new("Das klappt, solange das Symbol neben der Uhr läuft (Haken „Mit Windows starten“) und der PC an ist.").color(TEXT_DIM).size(12.0));
                 }
                 ui.add_space(6.0);
-                if ui.add(egui::Button::new("Symbol jetzt starten").fill(th_card_hover()).rounding(10.0)).clicked() {
+                if ui.add(egui::Button::new("Symbol jetzt starten").fill(th_card_hover()).rounding(8.0)).clicked() {
                     tray::spawn_tray();
                     self.toasts.push(("Symbol neben der Uhr gestartet (evtl. unter dem Pfeil ^).".to_string(), 0, self.now));
                 }
@@ -2423,6 +2448,9 @@ impl App {
             section(ui, &format!("{}  Darstellung", ic::MONITOR), |ui| {
                 label(ui, "Hochskalierung auf 4K", "Die Konsole sendet max. 1080p. Die Grafikkarte rechnet hoch: „Aus“ = harte Pixel, „Weich“ = glatt, „Scharf“ und „Ultra“ = Schärfefilter (CAS).");
                 segmented(ui, &mut st.upscale, &["Aus", "Weich", "Scharf", "Ultra"]);
+                ui.add_space(8.0);
+                label(ui, "Bildregler", "Helligkeit, Kontrast und Farbe des Spielbilds. Screenshots und Aufnahmen bleiben unverändert.");
+                picture_ui(ui, st);
                 ui.add_space(4.0);
                 label(ui, "Sprache / Language", "");
                 segmented(ui, &mut st.language, &["Deutsch", "English"]);
@@ -2452,13 +2480,13 @@ impl App {
                         let (rect, resp) = ui.allocate_exact_size(Vec2::new(128.0, 74.0), egui::Sense::click());
                         let h = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
                         let pr = ui.painter_at(rect);
-                        pr.rect_filled(rect, Rounding::same(14.0), p.theme.bg);
+                        pr.rect_filled(rect, Rounding::same(8.0), p.theme.bg);
                         pr.rect_filled(Rect::from_min_size(rect.min + Vec2::new(10.0, 10.0), Vec2::new(rect.width() - 20.0, 24.0)), Rounding::same(8.0), p.theme.card);
                         pr.rect_filled(Rect::from_min_size(rect.min + Vec2::new(10.0, 10.0), Vec2::new(34.0, 24.0)), Rounding::same(8.0), p.theme.accent);
                         pr.circle_filled(rect.min + Vec2::new(rect.width() - 24.0, 22.0), 6.0, p.theme.accent_light);
                         pr.text(rect.min + Vec2::new(12.0, 52.0), Align2::LEFT_CENTER, &p.name, FontId::proportional(12.5), Color32::WHITE);
                         let stroke = if sel { Stroke::new(2.2, p.theme.accent_light) } else { Stroke::new(1.0 + h, Color32::from_white_alpha((30.0 + 60.0 * h) as u8)) };
-                        pr.rect_stroke(rect, Rounding::same(14.0), stroke);
+                        pr.rect_stroke(rect, Rounding::same(8.0), stroke);
                         if resp.clicked() {
                             st.theme = p.name.clone();
                         }
@@ -2466,13 +2494,13 @@ impl App {
                 });
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.add(egui::Button::new("Themes-Ordner öffnen").fill(th_card_hover()).rounding(10.0)).clicked() {
+                    if ui.add(egui::Button::new("Themes-Ordner öffnen").fill(th_card_hover()).rounding(8.0)).clicked() {
                         theme::ensure_example();
                         if let Some(d) = theme::themes_dir() {
                             let _ = std::process::Command::new("explorer").arg(d).spawn();
                         }
                     }
-                    if ui.add(egui::Button::new("Themes neu laden").fill(th_card_hover()).rounding(10.0)).clicked() {
+                    if ui.add(egui::Button::new("Themes neu laden").fill(th_card_hover()).rounding(8.0)).clicked() {
                         self.themes = theme::all();
                     }
                 });
@@ -2501,14 +2529,14 @@ impl App {
                         ui.add(egui::Slider::new(v, -8.0..=8.0).custom_formatter(|x, _| format!("{:+.0} dB", x)));
                     });
                 }
-                if (st.eq_bass != 0.0 || st.eq_mid != 0.0 || st.eq_treble != 0.0) && ui.add(egui::Button::new("Klang zurücksetzen").fill(th_card_hover()).rounding(10.0)).clicked() {
+                if (st.eq_bass != 0.0 || st.eq_mid != 0.0 || st.eq_treble != 0.0) && ui.add(egui::Button::new("Klang zurücksetzen").fill(th_card_hover()).rounding(8.0)).clicked() {
                     st.eq_bass = 0.0;
                     st.eq_mid = 0.0;
                     st.eq_treble = 0.0;
                 }
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.add(egui::Button::new(format!("{} Ton testen", ic::SPEAKER_HIGH)).fill(th_card_hover()).rounding(10.0)).clicked() {
+                    if ui.add(egui::Button::new(format!("{} Ton testen", ic::SPEAKER_HIGH)).fill(th_card_hover()).rounding(8.0)).clicked() {
                         match audio::start_with(tone_pull(), &st.audio_device, 0.6 * st.volume.max(0.2)) {
                             Ok(a) => {
                                 self.audio_test = Some((a, ui.ctx().input(|i| i.time)));
@@ -2517,7 +2545,7 @@ impl App {
                             Err(e) => self.toasts.push((format!("Ton nicht möglich: {e}"), 1, self.now)),
                         }
                     }
-                    if ui.add(egui::Button::new("Geräte neu laden").fill(th_card_hover()).rounding(10.0)).clicked() {
+                    if ui.add(egui::Button::new("Geräte neu laden").fill(th_card_hover()).rounding(8.0)).clicked() {
                         self.audio_devices = audio::list_devices();
                     }
                 });
@@ -2560,7 +2588,7 @@ impl App {
                     // Pegelanzeige zum Testen
                     ui.horizontal(|ui| {
                         let testing = self.mic_test.is_some();
-                        if ui.add(egui::Button::new(format!("{} {}", ic::MICROPHONE, if testing { lang::tr("Test beenden") } else { lang::tr("Mikrofon testen") })).fill(if testing { RED.gamma_multiply(0.6) } else { th_card_hover() }).rounding(10.0)).clicked() {
+                        if ui.add(egui::Button::new(format!("{} {}", ic::MICROPHONE, if testing { lang::tr("Test beenden") } else { lang::tr("Mikrofon testen") })).fill(if testing { RED.gamma_multiply(0.6) } else { th_card_hover() }).rounding(8.0)).clicked() {
                             if testing {
                                 self.mic_test = None;
                             } else {
@@ -2573,7 +2601,7 @@ impl App {
                                 }
                             }
                         }
-                        if ui.add(egui::Button::new("Geräte neu laden").fill(th_card_hover()).rounding(10.0)).clicked() {
+                        if ui.add(egui::Button::new("Geräte neu laden").fill(th_card_hover()).rounding(8.0)).clicked() {
                             self.mic_devices = mic::list_inputs();
                         }
                     });
@@ -2598,14 +2626,14 @@ impl App {
                 ui.label(RichText::new("Im Stream: F9 startet und beendet eine Video-Aufnahme (MP4, Bild unverändert vom Stream, Ton als AAC). F12 macht einen Screenshot.").color(TEXT_DIM).size(12.5));
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    if ui.add(egui::Button::new(format!("{} Videos öffnen", ic::FOLDER_OPEN)).fill(th_card_hover()).rounding(10.0)).clicked() {
+                    if ui.add(egui::Button::new(format!("{} Videos öffnen", ic::FOLDER_OPEN)).fill(th_card_hover()).rounding(8.0)).clicked() {
                         if let Ok(base) = std::env::var("USERPROFILE") {
                             let d = std::path::PathBuf::from(base).join("Videos").join("OVERLIME");
                             let _ = std::fs::create_dir_all(&d);
                             let _ = std::process::Command::new("explorer").arg(d).spawn();
                         }
                     }
-                    if ui.add(egui::Button::new(format!("{} Screenshots öffnen", ic::FOLDER_OPEN)).fill(th_card_hover()).rounding(10.0)).clicked() {
+                    if ui.add(egui::Button::new(format!("{} Screenshots öffnen", ic::FOLDER_OPEN)).fill(th_card_hover()).rounding(8.0)).clicked() {
                         if let Ok(base) = std::env::var("USERPROFILE") {
                             let d = std::path::PathBuf::from(base).join("Pictures").join("OVERLIME");
                             let _ = std::fs::create_dir_all(&d);
@@ -2643,7 +2671,7 @@ impl App {
                     let items = self.media_list.clone();
                     let mut changed = false;
                     for m in &items {
-                        egui::Frame::none().fill(Color32::from_rgba_unmultiplied(255, 255, 255, 8)).rounding(10.0).inner_margin(egui::Margin::symmetric(12.0, 8.0)).show(ui, |ui| {
+                        egui::Frame::none().fill(th_bg()).rounding(8.0).inner_margin(egui::Margin::symmetric(12.0, 8.0)).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal(|ui| {
                                 ui.label(RichText::new(if m.video { ic::RECORD } else { ic::CAMERA }).color(th_blue_light()).size(16.0));
@@ -2750,7 +2778,7 @@ impl App {
                     ui.add(egui::Slider::new(&mut st.aim_slow_pct, 20.0..=90.0).text("Tempo beim Zielen").suffix(" %"));
                 }
                 ui.add_space(6.0);
-                if !tuning::is_default(st) && ui.add(egui::Button::new("Alles auf Standard zurücksetzen").fill(th_card_hover()).rounding(10.0)).clicked() {
+                if !tuning::is_default(st) && ui.add(egui::Button::new("Alles auf Standard zurücksetzen").fill(th_card_hover()).rounding(8.0)).clicked() {
                     tuning::reset(st);
                 }
             });
@@ -2803,7 +2831,7 @@ impl App {
                 let h = if show_buttons { 176.0 } else { 128.0 };
                 let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width().min(460.0), h), egui::Sense::hover());
                 let p = ui.painter_at(rect);
-                p.rect_filled(rect, Rounding::same(14.0), Color32::from_rgb(30, 31, 34));
+                p.rect_filled(rect, Rounding::same(8.0), Color32::from_rgb(30, 31, 34));
                 p.text(rect.min + Vec2::new(16.0, 12.0), Align2::LEFT_TOP, "Spielt", FontId::proportional(12.5), Color32::from_rgb(220, 222, 225));
                 let img_rect = Rect::from_min_size(rect.min + Vec2::new(16.0, 36.0), Vec2::splat(76.0));
                 if let Some(tex) = &self.icon_tex {
@@ -2877,7 +2905,7 @@ impl App {
             .anchor(Align2::CENTER_CENTER, [0.0, (1.0 - a) * 18.0])
             .fixed_size([520.0, 0.0])
             .order(egui::Order::Tooltip)
-            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(20.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5 * a))).inner_margin(egui::Margin::same(26.0)))
+            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(12.0).stroke(crate::theme::line()).inner_margin(egui::Margin::same(26.0)))
             .show(ctx, |ui| {
                 ui.set_opacity(a);
                 ui.set_width(468.0);
@@ -3026,7 +3054,7 @@ impl App {
             .resizable(false)
             .anchor(Align2::RIGHT_TOP, [-14.0 + (1.0 - a) * 40.0, 64.0])
             .order(egui::Order::Foreground)
-            .frame(egui::Frame::none().fill(Color32::from_rgba_unmultiplied(12, 16, 32, (244.0 * a) as u8)).rounding(18.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.45 * a))).inner_margin(egui::Margin::same(16.0)))
+            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(10.0).stroke(crate::theme::line()).inner_margin(egui::Margin::same(16.0)))
             .show(ctx, |ui| {
                 ui.set_opacity(a);
                 ui.set_width(380.0);
@@ -3064,6 +3092,7 @@ impl App {
                             ui.add(egui::Slider::new(&mut self.settings.sharp, 0.0..=1.0).show_value(false));
                         });
                     });
+                    picture_ui(ui, &mut self.settings);
                     ui.checkbox(&mut self.show_hud, "Statusanzeige im Stream (F10)");
                     if self.show_hud {
                         ui.add_space(2.0);
@@ -3084,7 +3113,7 @@ impl App {
                             let on = self.settings.resolution == r && self.settings.fps == f && (self.settings.bitrate - b).abs() < 0.5 && self.settings.codec == c;
                             let btn = egui::Button::new(RichText::new(name).size(12.5).color(if on { Color32::WHITE } else { TEXT_DIM }))
                                 .fill(if on { th_blue() } else { th_card_hover() })
-                                .rounding(12.0);
+                                .rounding(8.0);
                             if ui.add(btn).clicked() {
                                 self.settings.resolution = r;
                                 self.settings.fps = f;
@@ -3097,7 +3126,7 @@ impl App {
                         let lan = self.settings.resolution == 2 && self.settings.fps == 1 && self.settings.bitrate >= 99.5 && self.settings.interp;
                         let btn = egui::Button::new(RichText::new(format!("{}  LAN-Modus (144 Hz)", ic::LIGHTNING)).size(12.5).color(Color32::WHITE))
                             .fill(if lan { th_blue() } else { th_card_hover() })
-                            .rounding(12.0);
+                            .rounding(8.0);
                         if ui.add(btn).on_hover_text(lang::tr("1080p, 60 FPS, 100 Mbit/s, Zwischenbilder an. Für Konsole und PC im selben Netz per Kabel und einen Bildschirm mit 120 Hz oder mehr.")).clicked() {
                             self.settings.resolution = 2;
                             self.settings.fps = 1;
@@ -3157,7 +3186,7 @@ impl App {
                 .resizable(false)
                 .anchor(Align2::CENTER_CENTER, [0.0, (1.0 - a) * 18.0])
                 .order(egui::Order::Tooltip)
-                .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(20.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5 * a))).inner_margin(egui::Margin::same(26.0)))
+                .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(12.0).stroke(crate::theme::line()).inner_margin(egui::Margin::same(26.0)))
                 .show(ctx, |ui| {
                     ui.set_opacity(a);
                     ui.set_width(360.0);
@@ -3205,7 +3234,7 @@ impl App {
                         ui.add_space(4.0);
                         let ms = self.session.as_ref().map(|s| s.stream.replay_buffered_ms()).unwrap_or(0);
                         let label = format!("{}  Replay speichern (F8)  •  {} s bereit", ic::CLOCK_COUNTER_CLOCKWISE, (ms / 1000).min(self.settings.replay_secs));
-                        if ui.add_enabled(!self.replay_busy && ms > 1500, egui::Button::new(RichText::new(label).size(13.5)).fill(th_card_hover()).rounding(10.0).min_size(Vec2::new(360.0, 34.0))).clicked() {
+                        if ui.add_enabled(!self.replay_busy && ms > 1500, egui::Button::new(RichText::new(label).size(13.5)).fill(th_card_hover()).rounding(8.0).min_size(Vec2::new(360.0, 34.0))).clicked() {
                             self.replay_req = true;
                             self.stream_menu = false;
                         }
@@ -3356,7 +3385,7 @@ impl App {
                     ui.set_opacity(appear * fade_out);
                     egui::Frame::none()
                         .fill(th_card())
-                        .rounding(14.0)
+                        .rounding(8.0)
                         .stroke(Stroke::new(1.0, col.gamma_multiply(0.55)))
                         .inner_margin(egui::Margin { left: 18.0, right: 18.0, top: 12.0, bottom: 12.0 })
                         .show(ui, |ui| {
@@ -3460,7 +3489,7 @@ impl App {
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, [0.0, (1.0 - a) * 18.0])
             .order(egui::Order::Tooltip)
-            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(20.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5 * a))).inner_margin(egui::Margin::same(26.0)))
+            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(12.0).stroke(crate::theme::line()).inner_margin(egui::Margin::same(26.0)))
             .show(ctx, |ui| {
                 ui.set_opacity(a);
                 ui.set_width(480.0);
@@ -3491,7 +3520,7 @@ impl App {
                 ui.add_enabled(self.report_state != 1, egui::TextEdit::multiline(&mut self.report_text).hint_text("z. B. „Beim Verbinden mit der PS5 bleibt das Bild schwarz“").desired_rows(5).desired_width(480.0));
                 self.report_text.truncate(2000);
                 ui.add_space(8.0);
-                egui::Frame::none().fill(th_bg().gamma_multiply(0.6)).rounding(12.0).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                egui::Frame::none().fill(th_bg().gamma_multiply(0.6)).rounding(8.0).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
                     ui.set_width(456.0);
                     ui.horizontal_top(|ui| {
                         ui.label(RichText::new(ic::LOCK_KEY).size(18.0).color(GREEN));
@@ -3593,7 +3622,7 @@ impl App {
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, [0.0, (1.0 - a) * 18.0])
             .order(egui::Order::Tooltip)
-            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(22.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5 * a))).inner_margin(egui::Margin::same(30.0)))
+            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(12.0).stroke(crate::theme::line()).inner_margin(egui::Margin::same(30.0)))
             .show(ctx, |ui| {
                 ui.set_opacity(a);
                 ui.set_width(440.0);
@@ -3680,7 +3709,7 @@ impl App {
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, [0.0, (1.0 - a) * 18.0])
             .order(egui::Order::Tooltip)
-            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(20.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5 * a))).inner_margin(egui::Margin::same(26.0)))
+            .frame(egui::Frame::none().fill(th_card().gamma_multiply(a)).rounding(12.0).stroke(crate::theme::line()).inner_margin(egui::Margin::same(26.0)))
             .show(ctx, |ui| {
                 ui.set_opacity(a);
                 ui.set_width(400.0);
@@ -3811,7 +3840,7 @@ impl App {
                 .collapsible(false)
                 .resizable(false)
                 .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
-                .frame(egui::Frame::none().fill(th_card()).rounding(18.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5))).inner_margin(egui::Margin::same(24.0)))
+                .frame(egui::Frame::none().fill(th_card()).rounding(8.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.5))).inner_margin(egui::Margin::same(24.0)))
                 .show(ctx, |ui| {
                     ui.set_width(380.0);
                     ui.label(RichText::new(format!("{}  Anmeldecode der PS5", ic::LOCK_KEY)).size(19.0).strong());
@@ -3832,7 +3861,7 @@ impl App {
                         if ui.add_enabled(pin.0.len() >= 4, big_button("Senden", th_blue()).min_size(Vec2::new(190.0, 40.0))).clicked() || (enter && pin.0.len() >= 4) {
                             send = Some(pin.0.clone());
                         }
-                        if ui.add(egui::Button::new("Abbrechen").fill(th_card_hover()).rounding(10.0).min_size(Vec2::new(150.0, 40.0))).clicked() {
+                        if ui.add(egui::Button::new("Abbrechen").fill(th_card_hover()).rounding(8.0).min_size(Vec2::new(150.0, 40.0))).clicked() {
                             cancel = true;
                         }
                     });
@@ -3999,6 +4028,7 @@ impl App {
                     f.h = fh;
                     f.dirty = true;
                     f.sharp = sharp;
+                    f.adj = self.settings.pic;
                     f.nearest = nearest;
                     f.interp = self.settings.interp;
                     // Lichtleiste: Durchschnittsfarbe nur ab und zu berechnen
@@ -4059,7 +4089,7 @@ impl App {
             if s.state == 0 || s.state == 2 || !s.has_video {
                 let ended = s.state == 2;
                 egui::Area::new(egui::Id::new("overlay")).order(egui::Order::Foreground).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
-                    egui::Frame::none().fill(th_card()).rounding(20.0).stroke(Stroke::new(1.0, if ended && s.ended_error { RED.gamma_multiply(0.6) } else { th_blue().gamma_multiply(0.5) })).inner_margin(egui::Margin::same(28.0)).show(ui, |ui| {
+                    egui::Frame::none().fill(th_card()).rounding(8.0).stroke(Stroke::new(1.0, if ended && s.ended_error { RED.gamma_multiply(0.6) } else { th_blue().gamma_multiply(0.5) })).inner_margin(egui::Margin::same(28.0)).show(ui, |ui| {
                         ui.set_width(440.0);
                         ui.vertical_centered(|ui| {
                             if ended {
@@ -4072,7 +4102,7 @@ impl App {
                                 ui.label(RichText::new(german_reason(&mask_ips(&s.message))).color(TEXT_DIM));
                                 if s.ended_error {
                                     ui.add_space(6.0);
-                                    egui::Frame::none().fill(th_bg()).rounding(10.0).inner_margin(egui::Margin::same(10.0)).show(ui, |ui| {
+                                    egui::Frame::none().fill(th_bg()).rounding(8.0).inner_margin(egui::Margin::same(10.0)).show(ui, |ui| {
                                         ui.set_width(ui.available_width());
                                         ui.label(RichText::new(&log_tail).monospace().size(11.0).color(TEXT_DIM));
                                     });
@@ -4167,7 +4197,7 @@ impl App {
                 if (s.stream.cant_display() && s.kbps < 1000) || std::env::args().any(|a| a == "--demo-cant-display") {
                     let box_r = Rect::from_center_size(full.center(), Vec2::new(560.0f32.min(full.width() - 40.0), 96.0));
                     let p = ui.painter();
-                    p.rect_filled(box_r, Rounding::same(14.0), Color32::from_black_alpha(215));
+                    p.rect_filled(box_r, Rounding::same(8.0), Color32::from_black_alpha(215));
                     p.text(box_r.center() - Vec2::new(0.0, 16.0), Align2::CENTER_CENTER, lang::tr("Dieses Bild darf die Konsole nicht übertragen"), FontId::proportional(18.0), Color32::WHITE);
                     p.text(box_r.center() + Vec2::new(0.0, 18.0), Align2::CENTER_CENTER, lang::tr("Das ist bei manchen Systembildschirmen normal. Sobald etwas anderes erscheint, geht es weiter."), FontId::proportional(12.5), TEXT_DIM);
                 }
@@ -4268,7 +4298,7 @@ impl App {
             let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("mic_dot")));
             let lv = self.mic.as_ref().map(|m| m.level()).unwrap_or(0.0).sqrt();
             let c = Pos2::new(sc.right() - 76.0, sc.top() + 26.0);
-            p.rect_filled(Rect::from_center_size(c, Vec2::new(92.0, 28.0)), Rounding::same(14.0), Color32::from_black_alpha(150));
+            p.rect_filled(Rect::from_center_size(c, Vec2::new(92.0, 28.0)), Rounding::same(8.0), Color32::from_black_alpha(150));
             p.circle_filled(c - Vec2::new(30.0, 0.0), 5.0 + 3.0 * lv, RED);
             p.text(c + Vec2::new(4.0, 0.0), Align2::CENTER_CENTER, format!("{} {}", ic::MICROPHONE, lang::tr("Sprache")), FontId::proportional(12.5), Color32::WHITE);
         }
@@ -4376,7 +4406,7 @@ impl App {
                 let txt = format!("REC  {:02}:{:02}  {:.0} MB", secs / 60, secs % 60, mb);
                 let galley = p.layout_no_wrap(txt, FontId::proportional(14.0), Color32::WHITE);
                 let r = Rect::from_min_size(Pos2::new(16.0, 76.0), galley.size() + Vec2::new(34.0, 12.0));
-                p.rect_filled(r, Rounding::same(14.0), Color32::from_black_alpha(170));
+                p.rect_filled(r, Rounding::same(8.0), Color32::from_black_alpha(170));
                 p.circle_filled(Pos2::new(r.min.x + 15.0, r.center().y), 5.0, Color32::from_rgb(235, 60, 60).gamma_multiply(pulse));
                 p.galley(Pos2::new(r.min.x + 27.0, r.center().y - galley.size().y / 2.0), galley, Color32::WHITE);
                 ctx.request_repaint_after(Duration::from_millis(250));
@@ -4648,6 +4678,7 @@ impl eframe::App for App {
                 let mut f = gpu.frame.lock().unwrap();
                 f.sharp = [0.0, 0.0, 0.55, 0.9][mode.min(3)];
                 f.nearest = mode == 0;
+                f.adj = self.settings.pic;
             }
             if std::env::args().any(|a| a == "--demo-interp") {
                 // Quelle mit 10 Bildern pro Sekunde, die jedes Mal 24 Pixel nach rechts springt
@@ -4847,9 +4878,6 @@ impl eframe::App for App {
             let r = ctx.screen_rect();
             let p = ctx.layer_painter(egui::LayerId::background());
             p.rect_filled(r, Rounding::ZERO, th_bg());
-            let a = (t * 0.25) as f32;
-            p.circle_filled(Pos2::new(r.width() * (0.75 + 0.08 * a.sin()), r.height() * (0.2 + 0.06 * (a * 1.3).cos())), 260.0, th_blue().gamma_multiply(0.07));
-            p.circle_filled(Pos2::new(r.width() * (0.35 + 0.07 * (a * 0.8).cos()), r.height() * (0.85 + 0.05 * a.sin())), 300.0, Color32::from_rgb(90, 60, 220).gamma_multiply(0.05));
         }
 
         if self.demo_mode && !std::env::args().any(|a| a == "--demo") {
@@ -4899,11 +4927,11 @@ impl eframe::App for App {
                     ui.label(RichText::new(page_icon).size(16.0).color(th_blue_light()));
                     ui.label(RichText::new(page_title).size(15.0).strong());
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.add(egui::Button::new(RichText::new(ic::QUESTION).size(16.0)).fill(th_card_hover()).rounding(15.0).min_size(Vec2::new(30.0, 30.0))).on_hover_text("Hilfe & Diagnose (Strg+8)").clicked() {
+                        if ui.add(egui::Button::new(RichText::new(ic::QUESTION).size(16.0)).fill(th_card_hover()).rounding(8.0).min_size(Vec2::new(30.0, 30.0))).on_hover_text("Hilfe & Diagnose (Strg+8)").clicked() {
                             self.page = Page::Help;
                         }
                         if let Some(v) = &upd_ver {
-                            let b = egui::Button::new(RichText::new(format!("{}  Update {v}", ic::ARROW_CIRCLE_UP)).size(12.5).color(Color32::WHITE)).fill(th_blue()).rounding(14.0).min_size(Vec2::new(0.0, 28.0));
+                            let b = egui::Button::new(RichText::new(format!("{}  Update {v}", ic::ARROW_CIRCLE_UP)).size(12.5).color(Color32::WHITE)).fill(th_blue()).rounding(8.0).min_size(Vec2::new(0.0, 28.0));
                             if ui.add(b).on_hover_text("Zu den Updates").clicked() {
                                 self.page = Page::Settings;
                             }
@@ -4942,9 +4970,7 @@ impl eframe::App for App {
                 {
                     let w = ui.available_width();
                     let rect = Rect::from_min_size(Pos2::new(ui.cursor().left(), top_y + hy * 54.0), Vec2::new(w, 44.0));
-                    ui.painter().rect_filled(rect, Rounding::same(12.0), th_card_hover().gamma_multiply(0.8));
-                    let bar = Rect::from_min_size(rect.min + Vec2::new(0.0, 10.0), Vec2::new(4.0, 24.0));
-                    ui.painter().rect_filled(bar, Rounding::same(2.0), th_blue_light());
+                    ui.painter().rect_filled(rect, Rounding::same(8.0), th_card_hover());
                 }
                 for (i, (icon, label)) in items.iter().enumerate() {
                     let badge = if i == 6 && self.update.is_some() {
@@ -4964,13 +4990,12 @@ impl eframe::App for App {
                 ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
                     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 118.0), egui::Sense::hover());
                     let p = ui.painter_at(rect);
-                    p.rect_filled(rect, Rounding::same(16.0), th_card());
+                    p.rect(rect, Rounding::same(10.0), th_card(), crate::theme::line());
                     let logged = psn::id_from_b64(&self.settings.psn_account).is_some();
                     let name = if !logged { "Nicht angemeldet".to_string() } else if self.settings.psn_name.is_empty() { "PlayStation-Konto".to_string() } else { self.settings.psn_name.clone() };
                     // Avatar mit Anfangsbuchstabe
                     let av = rect.min + Vec2::new(30.0, 30.0);
                     p.circle_filled(av, 20.0, if logged { th_blue() } else { Color32::from_white_alpha(22) });
-                    p.circle_stroke(av, 20.0, Stroke::new(1.5, if logged { th_blue_light() } else { Color32::from_white_alpha(40) }));
                     let initial = name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into());
                     p.text(av, Align2::CENTER_CENTER, if logged { initial } else { ic::USER.to_string() }, FontId::proportional(18.0), Color32::WHITE);
                     p.text(rect.min + Vec2::new(60.0, 21.0), Align2::LEFT_CENTER, name, FontId::proportional(13.5), Color32::WHITE);
@@ -4979,8 +5004,7 @@ impl eframe::App for App {
                     p.hline((rect.min.x + 14.0)..=(rect.max.x - 14.0), rect.min.y + 60.0, Stroke::new(1.0, Color32::from_white_alpha(14)));
                     // Qualität und Netzwerk
                     let online = self.local_ip != "?";
-                    let pulse = 0.55 + 0.45 * (self.now * 2.5).sin().abs() as f32;
-                    p.circle_filled(rect.min + Vec2::new(22.0, 78.0), 4.0, if online { GREEN.gamma_multiply(pulse) } else { RED });
+                    p.circle_filled(rect.min + Vec2::new(22.0, 78.0), 4.0, if online { GREEN } else { RED });
                     p.text(rect.min + Vec2::new(34.0, 78.0), Align2::LEFT_CENTER, if online { "Online" } else { "Offline" }, FontId::proportional(11.5), TEXT_DIM);
                     let q = format!("{} • {} FPS", ["540p", "720p", "1080p"][self.settings.resolution], [30, 60][self.settings.fps]);
                     p.text(rect.min + Vec2::new(16.0, 98.0), Align2::LEFT_CENTER, q, FontId::proportional(11.5), th_blue_light());
@@ -4993,7 +5017,7 @@ impl eframe::App for App {
             ui.set_opacity(fade(t, self.page_since, 0.3));
             ui.add_space((1.0 - fade(t, self.page_since, 0.4)) * 18.0);
             if let Some(rel) = self.update.clone() {
-                egui::Frame::none().fill(th_blue().gamma_multiply(0.22)).rounding(14.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.6))).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
+                egui::Frame::none().fill(th_blue().gamma_multiply(0.22)).rounding(8.0).stroke(Stroke::new(1.0, th_blue().gamma_multiply(0.6))).inner_margin(egui::Margin::same(12.0)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {

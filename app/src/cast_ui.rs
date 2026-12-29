@@ -159,7 +159,7 @@ impl App {
             }
         });
         egui::Area::new(egui::Id::new("watch_bar")).order(egui::Order::Foreground).anchor(Align2::LEFT_TOP, [14.0, 12.0]).show(ctx, |ui| {
-            egui::Frame::none().fill(Color32::from_black_alpha(190)).rounding(12.0).inner_margin(egui::Margin::symmetric(14.0, 8.0)).show(ui, |ui| {
+            egui::Frame::none().fill(Color32::from_black_alpha(190)).rounding(8.0).inner_margin(egui::Margin::symmetric(14.0, 8.0)).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(if steering { format!("{}  Du steuerst bei {}", ic::GAME_CONTROLLER, w.host_name) } else { format!("{}  Du schaust bei {} zu", ic::MONITOR_PLAY, w.host_name) }).size(14.0));
                     let mb = w.watch.recv_bytes.load(Ordering::Relaxed) / 1_000_000;

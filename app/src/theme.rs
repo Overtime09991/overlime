@@ -23,7 +23,7 @@ const fn c(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-const OZEAN: Theme = Theme { accent: c(0, 112, 224), accent_light: c(80, 165, 255), bg: c(8, 11, 22), sidebar: c(12, 17, 32), card: c(19, 26, 46), card_hover: c(28, 38, 66) };
+const OZEAN: Theme = Theme { accent: c(0, 112, 224), accent_light: c(80, 165, 255), bg: c(14, 15, 18), sidebar: c(18, 19, 23), card: c(23, 25, 30), card_hover: c(33, 36, 43) };
 
 fn cell() -> &'static RwLock<Theme> {
     static T: OnceLock<RwLock<Theme>> = OnceLock::new();
@@ -46,6 +46,16 @@ pub fn th_card() -> Color32 { get().card }
 pub fn th_card_hover() -> Color32 { get().card_hover }
 pub fn th_blue() -> Color32 { get().accent }
 pub fn th_blue_light() -> Color32 { get().accent_light }
+
+/// Haarlinie zum Abgrenzen von Flächen (statt Schatten und Leuchten).
+pub fn line() -> eframe::egui::Stroke {
+    eframe::egui::Stroke::new(1.0, th_card_hover())
+}
+
+/// Die eine Fläche für Karten und Abschnitte: flach, dünner Rand, kleiner Radius.
+pub fn panel() -> eframe::egui::Frame {
+    eframe::egui::Frame::none().fill(th_card()).rounding(10.0).stroke(line())
+}
 
 pub fn builtin() -> Vec<Preset> {
     let p = |name: &str, theme: Theme| Preset { name: name.to_string(), theme, custom: false };

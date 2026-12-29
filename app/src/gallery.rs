@@ -123,7 +123,7 @@ impl App {
                 ui.add_space(8.0);
                 ui.label(RichText::new("Das Modul „Galerie“ ist ausgeschaltet").size(20.0));
                 ui.add_space(10.0);
-                if ui.add(egui::Button::new("Einschalten").fill(th_blue()).rounding(10.0).min_size(Vec2::new(160.0, 38.0))).clicked() {
+                if ui.add(egui::Button::new("Einschalten").fill(th_blue()).rounding(8.0).min_size(Vec2::new(160.0, 38.0))).clicked() {
                     self.settings.set_module("gallery", true);
                 }
             });
@@ -150,7 +150,7 @@ impl App {
             ui.add_space(12.0);
             ui.label(RichText::new(format!("{} Videos  •  {} Bilder  •  {}", n_video, n_photo, fmt_size(total))).color(TEXT_DIM).size(12.5));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(egui::Button::new(format!("{}  Ordner", ic::FOLDER_OPEN)).fill(th_card_hover()).rounding(10.0).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                if ui.add(egui::Button::new(format!("{}  Ordner", ic::FOLDER_OPEN)).fill(th_card_hover()).rounding(8.0).min_size(Vec2::new(0.0, 34.0))).clicked() {
                     if let Ok(base) = std::env::var("USERPROFILE") {
                         let d = std::path::PathBuf::from(base).join(if self.gal_filter == 2 { "Pictures" } else { "Videos" }).join("OVERLIME");
                         let _ = std::fs::create_dir_all(&d);
@@ -214,8 +214,8 @@ impl App {
                     let hv = ctx.animate_bool_with_time(egui::Id::new(("gal_hv", idx)), resp.hovered(), 0.14);
                     let p = ui.painter();
                     let lift = rect.translate(Vec2::new(0.0, -3.0 * hv));
-                    p.rect_filled(lift.expand(1.0), Rounding::same(17.0), Color32::from_black_alpha((50.0 * hv) as u8));
-                    p.rect_filled(lift, Rounding::same(16.0), th_card());
+                    p.rect_filled(lift.expand(1.0), Rounding::same(10.0), Color32::from_black_alpha((50.0 * hv) as u8));
+                    p.rect_filled(lift, Rounding::same(10.0), th_card());
                     let tr = Rect::from_min_size(lift.min, Vec2::new(cw, th));
                     let top_round = Rounding { nw: 16.0, ne: 16.0, sw: 0.0, se: 0.0 };
                     match self.gal_thumbs.get(&m.path) {
@@ -232,11 +232,11 @@ impl App {
                             egui::Image::new((tex.id(), ts)).uv(uv).rounding(top_round).paint_at(ui, tr);
                         }
                         Some(Thumb::Failed) => {
-                            p.rect_filled(tr, top_round, Color32::from_rgb(24, 30, 52));
+                            p.rect_filled(tr, top_round, th_card_hover());
                             p.text(tr.center(), Align2::CENTER_CENTER, if m.video { ic::FILM_STRIP } else { ic::IMAGES }, FontId::proportional(34.0), Color32::from_white_alpha(70));
                         }
                         _ => {
-                            p.rect_filled(tr, top_round, Color32::from_rgb(24, 30, 52));
+                            p.rect_filled(tr, top_round, th_card_hover());
                             let sh = ((t * 0.9) % 1.0) as f32;
                             let sx = tr.left() + (tr.width() + 80.0) * sh - 40.0;
                             p.rect_filled(Rect::from_min_max(Pos2::new(sx.max(tr.left()), tr.top()), Pos2::new((sx + 80.0).min(tr.right()), tr.bottom())), Rounding::ZERO, Color32::from_white_alpha(10));
@@ -319,7 +319,7 @@ impl App {
         }
         let mut close = false;
         egui::Area::new(egui::Id::new("gal_del")).order(egui::Order::Tooltip).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).show(ctx, |ui| {
-            egui::Frame::none().fill(th_card()).rounding(16.0).stroke(Stroke::new(1.0, Color32::from_white_alpha(40))).inner_margin(egui::Margin::same(20.0)).show(ui, |ui| {
+            egui::Frame::none().fill(th_card()).rounding(8.0).stroke(Stroke::new(1.0, Color32::from_white_alpha(40))).inner_margin(egui::Margin::same(20.0)).show(ui, |ui| {
                 ui.set_width(340.0);
                 ui.label(RichText::new("Datei löschen?").size(18.0).strong());
                 ui.add_space(4.0);
@@ -327,7 +327,7 @@ impl App {
                 ui.label(RichText::new("Das kann nicht rückgängig gemacht werden.").color(TEXT_DIM).size(12.5));
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
-                    if ui.add(egui::Button::new(RichText::new("Löschen").color(Color32::WHITE)).fill(RED.gamma_multiply(0.85)).rounding(10.0).min_size(Vec2::new(120.0, 36.0))).clicked() {
+                    if ui.add(egui::Button::new(RichText::new("Löschen").color(Color32::WHITE)).fill(RED.gamma_multiply(0.85)).rounding(8.0).min_size(Vec2::new(120.0, 36.0))).clicked() {
                         let _ = std::fs::remove_file(&path);
                         self.gal_thumbs.remove(&path);
                         self.gal_t = -100.0;
@@ -337,7 +337,7 @@ impl App {
                         }
                         close = true;
                     }
-                    if ui.add(egui::Button::new("Abbrechen").rounding(10.0).min_size(Vec2::new(110.0, 36.0))).clicked() {
+                    if ui.add(egui::Button::new("Abbrechen").rounding(8.0).min_size(Vec2::new(110.0, 36.0))).clicked() {
                         close = true;
                     }
                 });
@@ -650,8 +650,8 @@ impl App {
             if let (true, Some((ts, te))) = (video, self.trim) {
                 let w = 600.0f32.min(rect.width() - 40.0);
                 let tr = Rect::from_center_size(Pos2::new(rect.center().x, bar.top() - 44.0), Vec2::new(w, 64.0));
-                p.rect_filled(tr, Rounding::same(14.0), th_card().gamma_multiply(0.97));
-                p.rect_stroke(tr, Rounding::same(14.0), Stroke::new(1.0, YELLOW.gamma_multiply(0.6)));
+                p.rect_filled(tr, Rounding::same(8.0), th_card().gamma_multiply(0.97));
+                p.rect_stroke(tr, Rounding::same(8.0), Stroke::new(1.0, YELLOW.gamma_multiply(0.6)));
                 p.text(Pos2::new(tr.left() + 16.0, tr.top() + 18.0), Align2::LEFT_CENTER, format!("{}  {} – {}  ({} s)", ic::SCISSORS, fmt_time(ts), fmt_time(te), ((te - ts).max(0) / 1000)), FontId::proportional(13.5), Color32::WHITE);
                 p.text(Pos2::new(tr.left() + 16.0, tr.top() + 42.0), Align2::LEFT_CENTER, lang::tr("I = Anfang hier, O = Ende hier. Der Anfang rutscht auf das Schlüsselbild davor."), FontId::proportional(11.0), TEXT_DIM);
                 let mk = |ui: &mut egui::Ui, label: String, x: f32, wd: f32, id: &str, fill: Color32| -> bool {
@@ -702,9 +702,9 @@ impl App {
                 let n_entries = (if video { 2.0 } else { 3.0 }) + if self.settings.module_on("discordsend") { 1.0 } else { 0.0 };
                 let mh = 52.0 + n_entries * 50.0;
                 let mr = Rect::from_min_size(Pos2::new((share_c.x + 30.0 - menu_w).max(rect.left() + 10.0), bar.top() - 10.0 - mh), Vec2::new(menu_w, mh));
-                p.rect_filled(mr.expand(1.0), Rounding::same(17.0), Color32::from_black_alpha(120));
-                p.rect_filled(mr, Rounding::same(16.0), th_card());
-                p.rect_stroke(mr, Rounding::same(16.0), Stroke::new(1.0, Color32::from_white_alpha(36)));
+                p.rect_filled(mr.expand(1.0), Rounding::same(10.0), Color32::from_black_alpha(120));
+                p.rect_filled(mr, Rounding::same(10.0), th_card());
+                p.rect_stroke(mr, Rounding::same(10.0), Stroke::new(1.0, Color32::from_white_alpha(36)));
                 p.text(Pos2::new(mr.left() + 18.0, mr.top() + 22.0), Align2::LEFT_CENTER, lang::tr("Teilen"), FontId::proportional(15.0), Color32::WHITE);
                 let mut ry = mr.top() + 44.0;
                 let mut entries: Vec<(&str, &str, &str, u8)> = vec![

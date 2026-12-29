@@ -69,13 +69,13 @@ impl App {
                 let hv = ui.ctx().animate_bool_with_time(egui::Id::new(("mod_hv", i)), resp.hovered(), 0.14);
                 let ent = fade(t, self.page_since + 0.04 * i as f64, 0.5);
                 let p = ui.painter();
-                p.rect_filled(rect.translate(Vec2::new(0.0, -2.0 * hv)), Rounding::same(18.0), th_card().gamma_multiply(ent));
-                p.rect_stroke(rect.translate(Vec2::new(0.0, -2.0 * hv)), Rounding::same(18.0), Stroke::new(1.0, Color32::from_white_alpha((14.0 + 20.0 * a_on + 14.0 * hv) as u8)));
+                p.rect_filled(rect, Rounding::same(10.0), th_card().gamma_multiply(ent));
+                p.rect_stroke(rect, Rounding::same(10.0), Stroke::new(1.0, Color32::from_white_alpha((5.0 + 14.0 * hv) as u8)));
                 // Symbolkachel
                 let tile_r = Rect::from_min_size(rect.min + Vec2::new(18.0, 18.0), Vec2::splat(52.0));
-                let tile_col = Color32::from_white_alpha(14).lerp_to_gamma(th_blue(), a_on * 0.9);
-                p.rect_filled(tile_r, Rounding::same(14.0), tile_col);
-                p.text(tile_r.center(), Align2::CENTER_CENTER, m.icon, FontId::proportional(26.0), Color32::WHITE.gamma_multiply(0.6 + 0.4 * a_on));
+                let tile_col = th_card_hover();
+                p.rect_filled(tile_r, Rounding::same(8.0), tile_col);
+                p.text(tile_r.center(), Align2::CENTER_CENTER, m.icon, FontId::proportional(26.0), TEXT_DIM.lerp_to_gamma(th_blue_light(), a_on));
                 p.text(rect.min + Vec2::new(84.0, 30.0), Align2::LEFT_CENTER, lang::tr(m.title), FontId::proportional(16.5), Color32::WHITE);
                 let (st_txt, st_col) = if on { ("An", GREEN) } else { ("Aus", TEXT_DIM) };
                 p.text(rect.min + Vec2::new(84.0, 52.0), Align2::LEFT_CENTER, lang::tr(st_txt), FontId::proportional(12.5), st_col);

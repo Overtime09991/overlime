@@ -29,7 +29,7 @@ impl App {
             return;
         }
         ui.add_space(14.0);
-        egui::Frame::none().fill(th_card()).rounding(18.0).inner_margin(egui::Margin::same(18.0)).show(ui, |ui| {
+        crate::theme::panel().inner_margin(egui::Margin::same(18.0)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(RichText::new(ic::GLOBE).size(20.0).color(th_blue_light()));
@@ -54,7 +54,7 @@ impl App {
                 if self.remote_busy {
                     ui.spinner();
                     ui.label(RichText::new("Frage PSN …").color(TEXT_DIM));
-                } else if ui.add(egui::Button::new(format!("{} Konsolen aus meinem Konto laden", ic::ARROWS_CLOCKWISE)).fill(th_card_hover()).rounding(10.0)).clicked() {
+                } else if ui.add(egui::Button::new(format!("{} Konsolen aus meinem Konto laden", ic::ARROWS_CLOCKWISE)).fill(th_card_hover()).rounding(8.0)).clicked() {
                     self.remote_search();
                 }
                 if ui.add(egui::Button::new(RichText::new("Von PSN abmelden").color(TEXT_DIM).size(12.5)).frame(false)).clicked() {
@@ -78,7 +78,7 @@ impl App {
                     ui.label(RichText::new(if d.ps5 { "PS5" } else { "PS4" }).size(11.5).color(TEXT_DIM));
                     let idle = self.starting.is_none() && self.session.is_none();
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add_enabled(idle, egui::Button::new(format!("{} Verbinden", ic::PLAY)).fill(th_blue()).rounding(10.0)).clicked() {
+                        if ui.add_enabled(idle, egui::Button::new(format!("{} Verbinden", ic::PLAY)).fill(th_blue()).rounding(8.0)).clicked() {
                             self.remote_connect(&d);
                         }
                     });
